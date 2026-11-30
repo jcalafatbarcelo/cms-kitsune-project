@@ -81,6 +81,51 @@ template desplegado; sin él, la resolución de presentaciones falla y toda la w
 responde `503`. Crear el superadministrador antes de publicar `/admin` y ejecutar
 la validación de catálogos si el despliegue cambia textos estáticos.
 
+## Almacenamiento de Media
+
+Media usa deliberadamente un disco público servido por el servidor web o CDN. No
+hay ruta PHP de entrega ni autenticación sobre las imágenes. El usuario del
+servidor web necesita permiso de escritura en `storage/app/public/media` y debe
+existir el enlace `public/storage` creado con `php artisan storage:link`.
+Requisitos operativos:
+
+```dotenv
+MEDIA_DISK=media
+```
+
+- `fileinfo` debe estar disponible en PHP para validar el MIME real.
+- `MEDIA_DISK` solo selecciona el disco de las nuevas subidas. Cada
+  `media_files` registra su disco; `MediaUrlGenerator` genera la URL desde ese
+  disco y el borrado solicita el archivo al disco registrado.
+- Mantener configurados los discos anteriores mientras existan archivos
+  antiguos. Retirar un disco en uso impide generar sus URLs y puede dejar
+  huérfanos.
+- Si el borrado de un archivo falla, la aplicación lo registra sin exponer la
+  clave y el backoffice muestra un aviso; el operador debe revisar el disco y
+  limpiar el archivo manualmente.
+- El servidor web debe aplicar tipos MIME correctos, caché, `X-Content-Type-Options:
+  nosniff`, responder `404` para archivos inexistentes y no permitir directory
+  listing. Laravel no añade cabeceras de imagen.
+- GCS/CDN futuro podrá reutilizar `storage_disk` y `MediaUrlGenerator`; no se
+  implementa en este incremento.
+- Los reemplazos y borrados de Media usan `Cache::lock`; el store debe compartir
+  locks entre procesos y tener TTL suficiente (10 s) para cubrir la escritura y
+  la transacción. La validación multi-proceso corresponde al despliegue.
+
+El límite por archivo es 3 MiB. Configurar en PHP:
+
+```ini
+upload_max_filesize = 3M
+post_max_size = 4M
+```
+
+`post_max_size` debe superar el tamaño máximo del archivo para cubrir el resto
+del formulario. Si hay un proxy o balanceador delante, su
+`client_max_body_size` (Nginx) o equivalente debe ser igual o superior; de lo
+contrario el proxy rechaza la subida antes de que llegue al CMS. Véase
+[Media](../developers/media.md) para el contrato completo de almacenamiento y
+entrega.
+
 ## Locks del límite de acceso
 
 El límite de cinco fallos de acceso por minuto usa locks atómicos del store de
@@ -134,6 +179,17 @@ Consultar [Instalación](../getting-started/installation.md) y
 
 ## Comprobaciones
 
+- `php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"` devuelve `0`.
+- `upload_max_filesize >= 3M`, `post_max_size` suficiente y, si hay proxy,
+  `client_max_body_size` equivalente o superior.
+- `storage/app/public/media/{publicId}/...` es accesible a través de
+  `/storage/media/{publicId}/...` con `storage:link`; un archivo inexistente
+  responde `404`.
+- El servidor devuelve el `Content-Type` correcto y
+  `X-Content-Type-Options: nosniff`, aplica la política de caché elegida y no
+  permite directory listing.
+- `storage/app/public/media` existe, el usuario del servidor puede escribir en él
+  y `public/storage` apunta al almacenamiento público.
 - `curl -I http://<host>/admin/login` responde `308` hacia `https://`.
 - `curl -I https://<host>/admin/login` responde `200` con el formulario de acceso.
 - Un `POST` por HTTP recibe `400` sin procesar credenciales.

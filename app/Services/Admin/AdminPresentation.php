@@ -35,4 +35,19 @@ class AdminPresentation
             abort(503);
         }
     }
+
+    public function text(string $key): string
+    {
+        try {
+            $base = CmsTemplate::query()->where('identifier', 'base')->first();
+            if ($base === null) {
+                abort(503);
+            }
+            $locale = LanguageSetting::query()->findOrFail(1)->backofficeDefaultLanguage->locale;
+
+            return $this->catalogs->text($base, $base, $key, $locale);
+        } catch (TemplateOperationException|CatalogValidationException) {
+            abort(503);
+        }
+    }
 }

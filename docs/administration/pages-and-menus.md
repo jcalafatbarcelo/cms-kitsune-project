@@ -4,7 +4,8 @@
 
 El backoffice permite gestionar Pages y Menus con el superadministrador. Todas
 las pantallas están bajo `/admin` y las mutaciones requieren sesión de
-superadministrador y protección CSRF.
+superadministrador y protección CSRF. La navegación superior incluye también
+Media; su operación se documenta en [Gestión de Media](media.md).
 
 ## Pages
 

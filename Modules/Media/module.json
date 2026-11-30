@@ -1,0 +1,9 @@
+{
+    "name": "Media",
+    "alias": "media",
+    "description": "Reusable media entities with localized metadata and stable public delivery.",
+    "keywords": ["media", "assets", "images"],
+    "priority": 30,
+    "providers": ["Modules\\Media\\Providers\\MediaServiceProvider"],
+    "files": []
+}

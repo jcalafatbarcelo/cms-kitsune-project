@@ -14,8 +14,8 @@ mezclar incrementos ni presentar capacidades previstas como disponibles.
 > en Core y CMS Templates; la gestión ordinaria de idiomas y overrides se
 > incorporará al backoffice en LOC-04. El contenido editorial `rich-text` de Pages
 > ya admite valores por traducción con fallback. La pantalla de backoffice para
-> idiomas y overrides, su auditoría, Media localizada y PageBuilder traducible
-> siguen pendientes.
+> idiomas y overrides, su auditoría y PageBuilder traducible siguen pendientes.
+> MED-01 entrega `alt`/`title` localizados con fallback y está en revisión.
 
 Fuentes prescriptivas relacionadas:
 
@@ -286,9 +286,10 @@ global de `UI catalogs` y el idioma predeterminado de frontend, sin convertir la
 claves editoriales en claves de interfaz.
 
 El contenido `rich-text` de Pages ya está disponible por `PageTranslation` y
-aplica el fallback descrito. PageBuilder no forma parte de ese estado: sus
-bloques, schemas, valores por instancia y Media localizada siguen pendientes de
-sus propias Specs.
+aplica el fallback descrito. MED-01 entrega `alt`/`title` localizados de Media con
+fallback por campo y está completado. PageBuilder no forma parte de ese estado:
+sus bloques, schemas, valores por instancia y su consumo de Media siguen
+pendientes de sus propias Specs.
 
 El contenido de páginas y PageBuilder se mantendrá separado de los `UI catalogs`.
 Una plantilla del PageBuilder define claves de campos; cada instancia mantiene

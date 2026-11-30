@@ -3,10 +3,15 @@
 ## Alcance disponible
 
 El backoffice ofrece el acceso autenticado, un panel inicial y la gestión de
-Pages y Menus. No incluye todavía la gestión de idiomas, overrides, medios ni
-PageBuilder. El panel enlaza a las pantallas de Pages, Menus y auditoría. Las
-pantallas disponibles se adaptan a móvil, conservan foco visible para teclado y
-mantienen las tablas anchas dentro de un contenedor desplazable.
+Pages, Menus y Media. No incluye todavía la gestión de idiomas, overrides,
+PageBuilder ni variantes responsive/OpenGraph de Media. El panel enlaza a las
+pantallas de Pages, Menus, Media y auditoría. Las pantallas disponibles se
+adaptan a móvil, conservan foco visible para teclado y mantienen las tablas
+anchas dentro de un contenedor desplazable.
+
+La gestión de Media se detalla en
+[Gestión de Media](../administration/media.md); su contrato técnico está en
+[Media](../developers/media.md).
 
 ## Iniciar sesión
 
