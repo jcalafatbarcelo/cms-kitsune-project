@@ -3,6 +3,7 @@ export function initializePageEdit(pageEdit, loadEditor) {
     const tabs = Array.from(pageEdit.querySelectorAll('[data-translation-tab]'));
     const languageSelect = pageEdit.querySelector('[data-language-select]');
     const languageSearch = pageEdit.querySelector('[data-language-search]');
+    const activeLocaleInput = pageEdit.querySelector('[data-active-locale-input]');
     let activePanel = null;
     let generation = 0;
     let queue = Promise.resolve();
@@ -68,6 +69,9 @@ export function initializePageEdit(pageEdit, loadEditor) {
         });
         if (languageSelect) {
             languageSelect.value = locale;
+        }
+        if (activeLocaleInput) {
+            activeLocaleInput.value = locale;
         }
     };
 

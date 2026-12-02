@@ -54,6 +54,7 @@ class PageEdit extends Element {
         ));
         this.languageSearch = withSelector ? new Element() : null;
         this.languageSelect = withSelector ? new Element() : null;
+        this.activeLocaleInput = new Element({ value: locales[0] });
         if (this.languageSelect) {
             this.languageSelect.options = locales.map((locale) => ({ text: `${locale} Language`, hidden: false }));
         }
@@ -78,6 +79,10 @@ class PageEdit extends Element {
 
         if (selector === '[data-language-search]') {
             return this.languageSearch;
+        }
+
+        if (selector === '[data-active-locale-input]') {
+            return this.activeLocaleInput;
         }
 
         return null;
@@ -128,6 +133,29 @@ test('filters native language options and activates tabs with the keyboard', asy
     assert.equal(pageEdit.panels.find((panel) => ! panel.hidden).status.text, 'Unpublished');
     assert.equal(pageEdit.tabs[1].focused, true);
     assert.equal(pageEdit.tabs[1].attributes.get('aria-selected'), 'true');
+});
+
+test('changes the active locale without loading the editor when panels have no textareas', async () => {
+    const pageEdit = new PageEdit(['en', 'es_ES', 'fr'], { withEditor: false });
+    let attempts = 0;
+    const controller = initializePageEdit(pageEdit, async () => {
+        attempts += 1;
+        throw new Error('The editor must not load for Media screens');
+    });
+    await controller.whenIdle();
+
+    assert.equal(attempts, 0);
+    assert.equal(pageEdit.activeLocaleInput.value, 'en');
+    assert.equal(pageEdit.panels[0].hidden, false);
+
+    pageEdit.tabs[1].dispatch('click');
+    await controller.whenIdle();
+
+    assert.equal(attempts, 0);
+    assert.equal(pageEdit.activeLocaleInput.value, 'es_ES');
+    assert.equal(pageEdit.panels[0].hidden, true);
+    assert.equal(pageEdit.panels[1].hidden, false);
+    assert.equal(pageEdit.panels[2].hidden, true);
 });
 
 test('synchronizes and destroys the prior translation before activating the next one', async () => {

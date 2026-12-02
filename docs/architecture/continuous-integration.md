@@ -20,7 +20,7 @@ Todos los jobs usan `ubuntu-24.04`, fijan las Actions por commit SHA, declaran
 | Job | Entorno | Comprobaciones |
 | :--- | :--- | :--- |
 | `PHP quality` | PHP 8.5, último patch; Composer 2 | `composer install` reproducible, formato con Pint y suite de Pest. |
-| `Database integration (motor)` | PHP 8.5; SQLite 3.45+, MySQL 8.4.11 y MariaDB 11.4.13 | Versión efectiva, migración limpia y restricciones persistentes de Core. |
+| `Database integration (motor)` | PHP 8.5; SQLite 3.45+, MySQL 8.4.11 y MariaDB 11.4.13 | Versión efectiva, migración limpia y restricciones persistentes de Core, Pages, Navigation y Media. |
 | `Frontend build` | Node 24 LTS, último patch; npm incluido | `npm ci`, pruebas JavaScript de administración y compilación de assets con Vite. |
 | `Workflow lint` | `actionlint` 1.7.12 | Validez de los workflows de `.github/workflows/`. |
 
@@ -112,14 +112,15 @@ revisión reproducible de dependencias, no una etiqueta flotante.
 
 SQLite se ejecuta directamente en el runner. Las otras entradas inician
 contenedores efímeros con base, usuario y contraseñas ficticias de testing. La
-prueba `tests/Feature/Core/LanguageInstallationTest.php` y el directorio
-`tests/Feature/Admin` se repiten en los tres motores; la suite completa no se
-triplica. La prueba `AdminConcurrencyTest` usa conexiones independientes para
-demostrar la contención del bootstrap y del límite de intentos; en SQLite
-comparte un archivo temporal para que la escritura sea serializable. La entrada
-MySQL habilita `log_bin_trust_function_creators` solo dentro de su contenedor
-efímero para poder crear y verificar los triggers de integridad con el usuario de
-testing; no es una configuración de producción.
+prueba `tests/Feature/Core/LanguageInstallationTest.php`, el directorio
+`tests/Feature/Admin`, el directorio `tests/Feature/Media` y
+`tests/Feature/Pages/MediaRootSlugTest.php` se repiten en los tres motores; la
+suite completa no se triplica. La prueba `AdminConcurrencyTest` usa
+conexiones independientes para demostrar la contención del bootstrap y del límite
+de intentos; en SQLite comparte un archivo temporal para que la escritura sea
+serializable. La entrada MySQL habilita `log_bin_trust_function_creators` solo
+dentro de su contenedor efímero para poder crear y verificar los triggers de
+integridad con el usuario de testing; no es una configuración de producción.
 
 Para reproducir MySQL o MariaDB en local se necesita un contenedor de la misma
 imagen, una base vacía y las variables `DB_CONNECTION`, `DB_HOST`, `DB_PORT`,

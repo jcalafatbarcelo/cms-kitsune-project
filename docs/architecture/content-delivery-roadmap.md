@@ -38,11 +38,12 @@ Fuentes relacionadas:
 | 6 | Auditoría administrativa durable | Completado | Backoffice mínimo completado y primer flujo mutable planificado | Eventos inmutables y transaccionales de Pages, Menus y publicación, consultables por el superadministrador |
 | 7 | Backoffice de Pages | Completado | Auditoría durable y fundación de Pages | Gestión web de páginas, traducciones, jerarquía, publicación, tipos de contenido y contenido editorial |
 | 8 | Backoffice de Menus | Completado | Auditoría durable y fundación de Navigation | Gestión web de menús e ítems con referencia a Pages, selección de home por ítem y aislamiento por idioma |
-| 9 | Fundación de Media | Previsto | Backoffice de Pages y Menus, auditoría durable y contrato de embeds disponible | `Media` reutilizable con almacenamiento, metadatos localizados, validación, ciclo de vida, auditoría y referencia estable |
-| 10 | Perfiles y representaciones de Media | Previsto | Fundación de Media completada | Perfiles de uso y representaciones responsive/OpenGraph resueltos sin rutas ni HTML editable |
-| 11 | Fundación de PageBuilder | Previsto | Fundación y representaciones de Media completadas; Backoffice de Pages y Menus y contrato de presentación estables | Bloques declarativos, valores por instancia y locale, validación y renderizado Blade desde el backoffice |
-| 12 | Extensiones de CMS Templates | Previsto | PageBuilder o una necesidad de presentación comprobable | UI catalogs propios, configuración, assets, presentaciones y bloques aportados por templates |
-| 13 | Tematización de vistas de sistema | Previsto | Módulo funcional y contrato de cada vista disponibles | Apariencia intercambiable de login, recuperación o backoffice sin alterar sus rutas, autorización o lógica |
+| 9 | Fundación de Media | Completado | Backoffice de Pages y Menus, auditoría durable y contrato de embeds disponible | `Media` reutilizable con almacenamiento, metadatos localizados, validación, ciclo de vida, auditoría y referencia estable |
+| 10 | Perfiles y variantes manuales de Media | Previsto | Fundación de Media completada | Perfiles de uso y variantes responsive/OpenGraph subidas manualmente, sin procesamiento automático ni rutas o HTML editables |
+| 11 | Fundación de PageBuilder | Previsto | Fundación y variantes de Media completadas; Backoffice de Pages y Menus y contrato de presentación estables | Bloques declarativos, valores por instancia y locale, validación y renderizado Blade desde el backoffice |
+| 12 | Sitemap transversal | Previsto | Pages publicados, Media estable y PageBuilder con referencias de imágenes | Sitemap de URLs e imágenes alimentado por proveedores, con caché e invalidación |
+| 13 | Extensiones de CMS Templates | Previsto | PageBuilder o una necesidad de presentación comprobable | UI catalogs propios, configuración, assets, presentaciones y bloques aportados por templates |
+| 14 | Tematización de vistas de sistema | Previsto | Módulo funcional y contrato de cada vista disponibles | Apariencia intercambiable de login, recuperación o backoffice sin alterar sus rutas, autorización o lógica |
 
 El primer paso está implementado mediante `SPEC-template-foundation` y su matriz
 SQLite, MySQL y MariaDB está verificada. La finalización no autoriza
@@ -88,17 +89,35 @@ de elementos insertables (embeds). La home deja de autoasignarse y ninguna Page
 creada por el usuario se publica automáticamente.
 
 La fundación de Media se planifica después del backoffice editorial y antes de
-PageBuilder. Debe entregar una entidad reutilizable con almacenamiento,
-metadatos localizados (`alt` y `title`), validación de ficheros, autorización,
-auditoría, ciclo de vida y una referencia estable que no dependa de rutas ni de
-HTML editable. Media será el primer consumidor del contrato de embeds y su Spec
-fijará el ADR correspondiente, incluida la estrategia de almacenamiento y
-entrega. Los perfiles de uso y las representaciones responsive/OpenGraph se
-concretan en el incremento siguiente; PageBuilder consume ambos sin administrar
-ficheros ni inventar otra estrategia de traducción.
+PageBuilder. `SPEC-media-foundation` está completada e implementa `MED-01`: una
+entidad reutilizable con disco público, metadatos localizados (`alt` y `title`),
+validación de ficheros, autorización, auditoría, ciclo de vida y una URL de
+entrega estable generada desde el disco, que no depende de HTML editable ni de
+una ruta PHP propia. La validación del usuario y los gates han cerrado el
+incremento; completarlo no habilita automáticamente el paso 10, que requiere su
+propia Spec aprobada. Los perfiles de uso y las variantes responsive/OpenGraph se
+gestionarán manualmente en el incremento siguiente; no hay procesamiento
+automático de imágenes. La
+integración con embeds, el ADR de entrega remota/CDN y la comprobación de
+referencias al borrar quedan diferidos al incremento que introduzca el primer
+consumidor. PageBuilder consumirá ambos sin administrar ficheros ni inventar otra
+estrategia de traducción.
 
 `og_media_id` y el resto del SEO editorial se retomarán en su propio incremento,
 después de que Media exponga una referencia y un perfil OpenGraph estables.
+
+El Sitemap se planifica como módulo transversal después de PageBuilder, no como
+parte de Media. Pages aporta las URLs canónicas publicadas e indexables;
+PageBuilder aporta únicamente las referencias de imágenes de sus bloques, nunca
+URLs de contenido; Media resuelve cada referencia a una URL pública y sus
+metadatos. El módulo Sitemap compone el XML, aplica límites de sitemap, cachea e
+invalida ante publicación, despublicación, cambio de contenido o reemplazo de
+Media. No se indexan imágenes huérfanas ni contenido no público.
+
+> [!NOTE]
+> La entrada “Sitemap transversal” es una decisión explícita de planificación
+> futura. No forma parte de `MED-01`, no añade código en este incremento y
+> requerirá su propia Spec aprobada antes de implementarse.
 
 ## Dependencias de localización
 
@@ -125,6 +144,9 @@ Los hitos que deben coordinarse son:
   referencias editoriales en rutas o HTML ejecutable.
 - PageBuilder corresponde a LOC-07 para sus valores traducibles; sus bloques no
   son CMS Templates ni UI catalogs.
+- Sitemap depende de Pages publicados, Media estable y PageBuilder con
+  referencias de imágenes. No genera URLs de contenido ni indexa Media huérfana;
+  la decisión se retomará en su propia Spec después de PB-01.
 
 ## Cómo reanudar tras cada incremento
 

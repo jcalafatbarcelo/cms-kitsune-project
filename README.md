@@ -8,10 +8,10 @@ y extensible, construido mediante **Spec Driven Development (SDD)**.
 
 > [!WARNING]
 > **Este repositorio se encuentra en desarrollo inicial.** Ya dispone de los
-> módulos Core, Pages y Navigation, rutas públicas localizadas y un backoffice
-> protegido para gestionar Pages y Menus. PageBuilder, medios y la gestión
-> avanzada de usuarios siguen previstos y no deben interpretarse como
-> disponibles.
+> módulos Core, Pages, Navigation y Media, rutas públicas localizadas y un
+> backoffice protegido para gestionar Pages, Menus y Media. PageBuilder, las
+> variantes responsive/OpenGraph de Media y la gestión avanzada de usuarios
+> siguen previstos y no deben interpretarse como disponibles.
 
 ## Objetivos principales
 
@@ -53,7 +53,8 @@ definida en Specs concretas y aprobadas.
   Las versiones legacy y las ramas de innovación quedan fuera de soporte.
 - **Infraestructura modular disponible:** `nWidart/laravel-modules` 13 para
   descubrir y cargar módulos. Core registra idiomas, predeterminados globales y
-  `UI catalogs`; Pages y Navigation gestionan contenido, rutas y menús.
+  `UI catalogs`; Pages, Navigation y Media gestionan contenido, rutas, menús y
+  assets.
 - **Frontend disponible y previsto:** Blade estructura el backoffice y el sitio
   público. Vue 3 y Composition API quedan reservados para el PageBuilder y otras
   islas interactivas futuras; Vue todavía no está incorporado al proyecto.
@@ -93,9 +94,13 @@ el formato de almacenamiento de su contenido.
 - [`docs/administration/pages-and-menus.md`](docs/administration/pages-and-menus.md):
   gestión de Pages, Menus, publicación, home y contenido enriquecido desde el
   backoffice.
+- [`docs/administration/media.md`](docs/administration/media.md): subida,
+  metadatos, reemplazo y borrado de Media desde el backoffice.
 - [`docs/developers/pages.md`](docs/developers/pages.md) y
   [`docs/developers/navigation.md`](docs/developers/navigation.md): contratos y
   operación técnica de Pages y Navigation.
+- [`docs/developers/media.md`](docs/developers/media.md): contrato de Media,
+  almacenamiento, validación, entrega pública y auditoría.
 - [`docs/developers/ui-catalogs.md`](docs/developers/ui-catalogs.md): contrato,
   validación y resolución de textos estáticos JSON.
 - [`docs/getting-started/installation.md`](docs/getting-started/installation.md):
@@ -149,8 +154,8 @@ preventivas que compliquen innecesariamente el código.
 
 ## Puesta en marcha
 
-El bootstrap actual requiere PHP 8.4 o posterior, Composer, Node.js y npm. Desde
-la raíz del repositorio:
+El bootstrap actual requiere PHP 8.4 o posterior con la extensión `fileinfo`,
+Composer, Node.js y npm. Desde la raíz del repositorio:
 
 ```shell
 composer run setup
@@ -159,7 +164,10 @@ composer run dev
 
 El primer comando instala las dependencias, prepara `.env`, genera la clave de
 aplicación, ejecuta las migraciones y compila los assets. El segundo inicia el
-servidor de Laravel, el listener de colas y Vite para desarrollo.
+servidor de Laravel, el listener de colas y Vite para desarrollo. Tras el setup,
+ejecutar `php artisan storage:link` para exponer el disco público de Media en
+`public/storage`; el servidor web debe poder escribir en
+`storage/app/public/media`.
 
 Las comprobaciones disponibles se ejecutan con:
 
@@ -178,10 +186,11 @@ GitHub Actions en Pull Requests, pushes a `main`, diariamente y bajo demanda.
 
 El repositorio contiene el bootstrap ejecutable de Laravel, configuración de
 Pest, compilación frontend con Vite, auditorías automatizadas de dependencias y
-los módulos Core, Pages y Navigation. El superadministrador puede gestionar
-Pages, traducciones, contenido `rich-text`, publicación, menús e ítems desde el
-backoffice; la home se selecciona desde un ítem de menú. PageBuilder y medios se
-incorporarán mediante Specs concretas y aprobadas.
+los módulos Core, Pages, Navigation y Media. El superadministrador puede
+gestionar Pages, traducciones, contenido `rich-text`, publicación, menús, ítems
+y Media desde el backoffice; la home se selecciona desde un ítem de menú. Las
+variantes responsive/OpenGraph de Media, PageBuilder y la gestión avanzada de
+usuarios se incorporarán mediante Specs concretas y aprobadas.
 
 La documentación canónica se mantendrá en el repositorio. La selección de un
 portal público y la posible incorporación de una wiki asistida por IA se

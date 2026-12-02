@@ -14,7 +14,13 @@ SQLite no está soportado como persistencia de producción. Las versiones legacy
 y las ramas Innovation o rolling quedan fuera del contrato definido por el
 [ADR-0003](../adr/ADR-0003-baseline-moderna-de-bases-de-datos.md).
 
-PHP debe disponer de `pdo_sqlite` para SQLite o `pdo_mysql` para MySQL y MariaDB.
+PHP debe disponer de `fileinfo` para validar el MIME real de los archivos de
+Media y de `pdo_sqlite` para SQLite o `pdo_mysql` para MySQL y MariaDB.
+Comprobar `fileinfo` antes de desplegar:
+
+```shell
+php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"
+```
 
 ## Instalación de desarrollo
 
@@ -32,6 +38,18 @@ idioma activo y lo asigna como base y predeterminado de frontend y backoffice.
 Esos son dos predeterminados obligatorios, uno por contexto, que pueden apuntar
 al mismo idioma o a idiomas distintos. El paquete solo distribuye el catálogo
 `en`; para instalar otro idioma hay que aportar su catálogo Core.
+
+La migración de Media crea `media`, `media_translations` y `media_files`. El
+servidor necesita permiso de escritura en `storage/app/public/media`. El disco
+público se selecciona con `MEDIA_DISK` y por defecto es `media`; su raíz es
+`storage/app/public/media` y se expone con `php artisan storage:link`. La URL
+pública se genera desde el disco y su base es `APP_URL + /storage/media`. Véase
+[Media](../developers/media.md) y [Gestión de Media](../administration/media.md).
+
+Las subidas de Media requieren `upload_max_filesize >= 3M`, un `post_max_size`
+suficiente para el formulario y, si hay proxy, un `client_max_body_size`
+equivalente o superior. Los detalles operativos están en
+[Despliegue seguro](../administration/secure-deployment.md#almacenamiento-de-media).
 
 Comprobar el resultado con:
 
@@ -66,10 +84,18 @@ Antes de servir tráfico, ejecutar:
 
 ```shell
 php artisan migrate --force
+php artisan cms:template:sync
 php artisan cms:admin:create
 php artisan cms:language:validate
+php artisan storage:link
 php artisan config:cache
 ```
+
+El usuario del servidor web necesita escritura en `storage/app/public/media` y
+debe ejecutarse `php artisan storage:link`. Si `MEDIA_DISK` apunta a un disco
+distinto, configure su raíz, URL y permisos, y mantenga los discos anteriores
+mientras existan archivos antiguos: cada `media_files` registra el disco con el
+que se guardó su archivo y `MediaUrlGenerator` resuelve su URL desde él.
 
 `cms:admin:create` es interactivo y crea el único superadministrador del
 backoffice. No admite credenciales por argumentos y solo debe ejecutarse en una
@@ -79,7 +105,7 @@ consola autorizada. Véase
 proxies de confianza.
 
 La validación de `UI catalogs` debe repetirse en cada despliegue que cambie un
-catálogo. El backoffice permite gestionar Pages y Menus; Media, PageBuilder y la
+catálogo. El backoffice permite gestionar Pages, Menus y Media; PageBuilder y la
 administración web de idiomas u overrides todavía no están disponibles.
 
 En esta fase, la preparación técnica y la recuperación de overrides se realizan

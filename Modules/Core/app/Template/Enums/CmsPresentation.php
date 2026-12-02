@@ -16,4 +16,7 @@ enum CmsPresentation: string
     case SystemAdminMenus = 'system.admin.menus';
     case SystemAdminMenusNew = 'system.admin.menus.new';
     case SystemAdminMenusShow = 'system.admin.menus.show';
+    case SystemAdminMedia = 'system.admin.media';
+    case SystemAdminMediaNew = 'system.admin.media.new';
+    case SystemAdminMediaEdit = 'system.admin.media.edit';
 }

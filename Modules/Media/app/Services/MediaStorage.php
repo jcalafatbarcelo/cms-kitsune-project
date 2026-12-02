@@ -1,0 +1,125 @@
+<?php
+
+namespace Modules\Media\Services;
+
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Modules\Media\Enums\MediaFormat;
+use Modules\Media\Enums\MediaProfile;
+use Modules\Media\Enums\MediaVariant;
+use Modules\Media\Support\StoredMediaFile;
+use RuntimeException;
+use Throwable;
+
+class MediaStorage
+{
+    public function diskName(): string
+    {
+        return (string) config('media.disk');
+    }
+
+    public function store(
+        UploadedFile $file,
+        string $publicId,
+        MediaProfile $profile,
+        MediaVariant $variant,
+        MediaFormat $format,
+        bool $replace = false,
+        ?string $diskName = null,
+        ?string $key = null,
+    ): StoredMediaFile {
+        $diskName ??= $this->diskName();
+        $key ??= $this->key($publicId, $profile, $variant, $format);
+        $path = $file->getRealPath();
+        $stream = $path === false ? false : fopen($path, 'rb');
+
+        if ($stream === false) {
+            throw new RuntimeException('The media file could not be read.');
+        }
+
+        try {
+            try {
+                $stored = $this->disk($diskName)->put($key, $stream);
+            } catch (Throwable $exception) {
+                if (! $replace) {
+                    $this->delete($diskName, $key);
+                }
+
+                throw $exception;
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        if ($stored === false) {
+            if (! $replace) {
+                $this->delete($diskName, $key);
+            }
+
+            throw new RuntimeException('The media file could not be stored.');
+        }
+
+        return new StoredMediaFile($diskName, $key);
+    }
+
+    public function key(string $publicId, MediaProfile $profile, MediaVariant $variant, MediaFormat $format): string
+    {
+        return sprintf('%s/%s/%s.%s', $publicId, $profile->value, $variant->value, $format->value);
+    }
+
+    public function get(string $diskName, string $key): ?string
+    {
+        if (! $this->disk($diskName)->exists($key)) {
+            return null;
+        }
+
+        return $this->disk($diskName)->get($key);
+    }
+
+    public function restore(string $diskName, string $key, ?string $contents): bool
+    {
+        if ($contents === null) {
+            return $this->delete($diskName, $key);
+        }
+
+        try {
+            $restored = $this->disk($diskName)->put($key, $contents);
+        } catch (Throwable) {
+            Log::warning('Media storage restore failed.', ['disk' => $diskName]);
+
+            return false;
+        }
+
+        if ($restored === false) {
+            Log::warning('Media storage restore failed.', ['disk' => $diskName]);
+        }
+
+        return (bool) $restored;
+    }
+
+    public function delete(string $diskName, string $key): bool
+    {
+        try {
+            $deleted = $this->disk($diskName)->delete($key);
+        } catch (Throwable) {
+            Log::warning('Media storage deletion failed.', ['disk' => $diskName]);
+
+            return false;
+        }
+
+        if (! $deleted) {
+            Log::warning('Media storage deletion failed.', ['disk' => $diskName]);
+        }
+
+        return (bool) $deleted;
+    }
+
+    private function disk(string $diskName): Filesystem
+    {
+        return Storage::disk($diskName);
+    }
+}

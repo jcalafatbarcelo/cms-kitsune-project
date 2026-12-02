@@ -11,9 +11,15 @@ class TemplateManifestValidator
     private const MAX_MANIFEST_BYTES = 65_536;
 
     private const ADMIN_SHARED_UI_KEYS = [
-        'admin.brand', 'admin.navigation', 'admin.dashboard.title', 'admin.dashboard.logout', 'admin.pages.title', 'admin.menus.title', 'admin.audit.title',
+        'admin.brand', 'admin.navigation', 'admin.dashboard.title', 'admin.dashboard.logout', 'admin.pages.title', 'admin.menus.title', 'admin.media.title', 'admin.audit.title',
         'admin.pages.created', 'admin.pages.updated', 'admin.pages.published', 'admin.pages.unpublished', 'admin.pages.moved', 'admin.pages.template-updated', 'admin.pages.deleted',
         'admin.menus.created', 'admin.menus.item-created', 'admin.menus.item-updated', 'admin.menus.item-moved', 'admin.menus.item-removed', 'admin.menus.home-assigned', 'admin.menus.home-removed',
+    ];
+
+    private const MEDIA_METADATA_UI_KEYS = [
+        'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help',
+        'admin.media.errors.invalid-file', 'admin.media.errors.too-large', 'admin.media.errors.dimensions',
+        'admin.media.errors.alt-required', 'admin.media.errors.alt-must-be-empty', 'admin.media.errors.url-unavailable', 'admin.media.errors.generic',
     ];
 
     private const REQUIRED_BASE_UI_KEYS = [
@@ -32,6 +38,9 @@ class TemplateManifestValidator
         'system.admin.menus' => ['admin.menus.title', 'admin.menus.create', 'admin.menus.identifier', 'admin.menus.items', 'admin.menus.detail', 'admin.menus.empty', 'admin.pages.actions'],
         'system.admin.menus.new' => ['admin.menus.new', 'admin.menus.create', 'admin.menus.identifier'],
         'system.admin.menus.show' => ['admin.menus.detail', 'admin.menus.items', 'admin.menus.add-item', 'admin.menus.remove-home', 'admin.menus.mark-home', 'admin.menus.home-badge', 'admin.menus.page', 'admin.menus.label', 'admin.menus.position', 'admin.menus.position-first', 'admin.menus.position-after', 'admin.menus.position-last', 'admin.menus.position-last-after', 'admin.pages.language', 'admin.pages.actions', 'admin.pages.save', 'admin.pages.move', 'admin.pages.delete', 'admin.pages.parent', 'admin.pages.root', 'admin.pages.unpublished-badge'],
+        'system.admin.media' => ['admin.media.create', 'admin.media.empty', 'admin.media.file', 'admin.media.format', 'admin.media.dimensions', 'admin.media.size', 'admin.media.edit', 'admin.media.created', 'admin.media.updated', 'admin.media.replaced', 'admin.media.deleted', 'admin.media.deleted-with-warning', 'admin.pages.actions'],
+        'system.admin.media.new' => ['admin.media.create', 'admin.media.upload', 'admin.media.upload-help', 'admin.media.file', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language', 'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help'],
+        'system.admin.media.edit' => ['admin.media.edit', 'admin.media.save', 'admin.media.replace', 'admin.media.replace-help', 'admin.media.current-file', 'admin.media.delete', 'admin.media.delete-confirm', 'admin.media.delete-confirm-checkbox', 'admin.media.delete-confirm-required', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language', 'admin.media.preview', 'admin.media.effective-alt', 'admin.media.effective-title', 'admin.media.fallback-from', 'admin.media.updated', 'admin.media.replaced'],
     ];
 
     public function __construct(private readonly string $root) {}
@@ -135,7 +144,11 @@ class TemplateManifestValidator
             ))->snapshot('en');
             foreach ($manifest['presentations'] as $presentation) {
                 $keys = str_starts_with($presentation, 'system.admin.')
-                    ? array_merge(self::ADMIN_SHARED_UI_KEYS, self::REQUIRED_BASE_UI_KEYS[$presentation] ?? [])
+                    ? array_merge(
+                        self::ADMIN_SHARED_UI_KEYS,
+                        str_starts_with($presentation, 'system.admin.media') ? self::MEDIA_METADATA_UI_KEYS : [],
+                        self::REQUIRED_BASE_UI_KEYS[$presentation] ?? [],
+                    )
                     : self::REQUIRED_BASE_UI_KEYS[$presentation] ?? [];
                 foreach ($keys as $key) {
                     if (! array_key_exists($manifest['identifier'].'::'.$key, $catalog->lines)) {
