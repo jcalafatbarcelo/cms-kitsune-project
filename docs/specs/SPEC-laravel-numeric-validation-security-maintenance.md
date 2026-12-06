@@ -1,6 +1,6 @@
 # SPEC: Seguridad de validación numérica de Laravel
 
-- **Estado:** Aprobada
+- **Estado:** Completada
 - **Perfil:** maintenance
 - **Origen de la planificación:** Fallo de `Dependency security / Composer security audit` en la PR #64.
 - **Spec relacionada:** [Fundación de Media](SPEC-media-foundation.md) y [mantenimiento de seguridad previo de Laravel](SPEC-laravel-framework-security-maintenance.md).
