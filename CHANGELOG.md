@@ -252,6 +252,9 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Seguridad
 
+- Actualizado `laravel/framework` a `v13.44.1` para corregir
+  `CVE-2026-142610`, relacionado con el agotamiento de recursos en la validación
+  numérica.
 - Actualizado `laravel/framework` a `v13.40.0`, primera versión corregida de
   `CVE-2026-128083` (`PKSA-yxbx-3c9s-cjt9`) en `Illuminate\Concurrency`.
 - Actualizados seis componentes Symfony a sus versiones de seguridad `8.1.10` y
@@ -273,4 +276,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-11-30 23:02 UTC
+Fecha de última modificación: 2026-12-06 21:47 UTC
