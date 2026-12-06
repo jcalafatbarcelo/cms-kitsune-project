@@ -3,5 +3,6 @@
     "Pages": true,
     "Navigation": true,
     "RichText": true,
-    "TinyMCE": true
+    "TinyMCE": true,
+    "Media": true
 }

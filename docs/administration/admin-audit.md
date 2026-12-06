@@ -3,9 +3,11 @@
 ## Alcance disponible
 
 El historial de `/admin/audit` conserva de forma durable las mutaciones de
-Pages y Navigation realizadas mediante sus comandos Artisan. Solo el único
-superadministrador puede consultarlo. La pantalla es de solo lectura: no hay
-edición, borrado, exportación ni API de eventos.
+Pages y Navigation realizadas mediante sus comandos Artisan o el backoffice, y
+las mutaciones de Media realizadas únicamente desde el backoffice. Media no
+expone comandos Artisan de mutación en este incremento. Solo el único
+superadministrador puede consultar el historial. La pantalla es de solo lectura:
+no hay edición, borrado, exportación ni API de eventos.
 
 Cada evento registra la operación, entidad e identificador, instante, actor
 histórico, origen y los campos auditables antes y después del cambio. La
@@ -31,9 +33,12 @@ puede filtrar por operación, entidad y rango temporal. La paginación se limita
 100 eventos por página.
 
 Los datos mostrados proceden de una lista permitida: identificadores, nombre
-interno, jerarquía, idioma, slug, título, publicación, posición, etiqueta y
-referencia a Page. No se debe usar esta pantalla como mecanismo para investigar
-datos no incluidos en ese contrato.
+interno, jerarquía, idioma, slug, título, publicación, posición, etiqueta,
+referencia a Page y, para Media, `media_id`, `public_id`, `profile`,
+`variant_key`, `mime_type`, marca de decorativa, `alt`, `title`, formato,
+dimensiones, tamaño, checksum, versión y nombre original saneado. No se incluyen
+binarios, `storage_key`, rutas internas del disco ni credenciales. No se debe usar
+esta pantalla como mecanismo para investigar datos no incluidos en ese contrato.
 
 ## Garantías operativas
 
@@ -44,15 +49,16 @@ rechazan `UPDATE` y `DELETE`, incluso fuera de la aplicación. En producción, e
 usuario de ejecución no debe disponer de permisos DDL que le permitan alterar o
 eliminar esos triggers.
 
-Aplicar las migraciones antes de ejecutar comandos de Pages o Navigation en un
-despliegue existente:
+Aplicar las migraciones antes de ejecutar comandos de Pages o Navigation, o de
+gestionar Media desde el backoffice, en un despliegue existente:
 
 ```shell
 php artisan migrate --force
 ```
 
-Tras desplegar el cambio de Base, sincronizar el manifiesto para registrar la
-presentación cerrada `system.admin.audit`:
+Tras desplegar el cambio de Base, sincronizar el manifiesto para registrar las
+presentaciones cerradas, incluidas `system.admin.audit`, `system.admin.media` y
+`system.admin.media.edit`:
 
 ```shell
 php artisan cms:template:sync

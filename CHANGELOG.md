@@ -145,12 +145,21 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
   conmutación.
 - Guía de administración de overrides y actualización del contrato de desarrollo
   de `UI catalogs`.
+- Fundación de Media: módulo `Modules/Media` con `Media`, `MediaTranslation` y
+  `MediaFile`, disco público servido mediante `storage:link` y URL estable
+  desde el disco con `?v={version}`, sin ruta PHP `/media`. Incluye validación de
+  MIME real, tamaño, dimensiones, checksum y nombre; metadatos `alt`/`title` por
+  idioma con fallback por campo; marca decorativa; reemplazo con conservación o
+  cambio de formato; borrado con auditoría durable; y backoffice de
+  superadministrador con listado, alta multiidioma y edición con previsualización
+  por idioma, idiomas en pestañas hasta seis o selector filtrable a partir de
+  siete.
 
 ### Modificado
 
-- Reordenado el roadmap de contenido para situar la fundación y las
-  representaciones de Media antes de PageBuilder, con la auditoría, el contrato
-  de embeds y la referencia estable como dependencias.
+- Reordenado el roadmap de contenido para situar la fundación y las variantes
+  manuales de Media antes de PageBuilder, con la auditoría, el contrato de embeds
+  y la referencia estable como dependencias.
 - Ampliado el contrato interno de URLs públicas de Pages con `forPages()` para
   resolver destinos únicos de Navigation por lote sin alterar sus URLs canónicas
   ni su disponibilidad.
@@ -243,6 +252,9 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Seguridad
 
+- Actualizado `laravel/framework` a `v13.44.1` para corregir
+  `CVE-2026-142610`, relacionado con el agotamiento de recursos en la validación
+  numérica.
 - Actualizado `laravel/framework` a `v13.40.0`, primera versión corregida de
   `CVE-2026-128083` (`PKSA-yxbx-3c9s-cjt9`) en `Illuminate\Concurrency`.
 - Actualizados seis componentes Symfony a sus versiones de seguridad `8.1.10` y
@@ -264,4 +276,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-11-28 10:42 UTC
+Fecha de última modificación: 2026-12-06 21:47 UTC

@@ -12,7 +12,9 @@ desde el producto no están soportadas.
 Un paquete reside en `Templates/<Nombre>` e incluye `template.json` y un Blade
 por cada presentación declarada. Las claves públicas disponibles actualmente
 son `public.page.standard` y `public.navigation.menu`; no se pueden seleccionar
-desde HTTP ni desde contenido editorial. Por ejemplo:
+desde HTTP ni desde contenido editorial. Las pantallas de sistema usan claves
+`system.admin.*`; desde `MED-01` Base declara también `system.admin.media`,
+`system.admin.media.new` y `system.admin.media.edit`. Por ejemplo:
 
 ```text
 Templates/Acme/

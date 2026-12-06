@@ -16,6 +16,7 @@
         <include>
             <directory>app</directory>
             <directory>Modules/Core/app</directory>
+            <directory>Modules/Media/app</directory>
         </include>
     </source>
     <php>
