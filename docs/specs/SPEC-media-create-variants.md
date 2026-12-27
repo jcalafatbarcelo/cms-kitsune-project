@@ -94,8 +94,8 @@ cada archivo que ya se tenía preparado.
 - **ADR-0004 y ADR-0006:** se mantiene la presentación `system.admin.media.new`
   de Base y no se permite que datos editoriales seleccionen Blade.
 - **SPEC-media-foundation y SPEC-media-profiles-and-variants:** se reutilizan
-  sus reglas y su contrato de almacenamiento; no se modifican URLs, perfiles,
-  variantes ni límites.
+  sus reglas y su contrato de almacenamiento; no se modifican URLs, perfiles ni
+  variantes; los límites por Media se ajustan conforme a §5.2.
 - **SPEC-pages-backoffice:** no se toca el contrato de embeds ni el contenido de
   Page.
 - **Roadmap de contenido:** este incremento cierra el pendiente de alta con
@@ -217,7 +217,8 @@ cada archivo que ya se tenía preparado.
   12 MiB cubren los 10 MiB de datos más la sobrecarga multipart y los campos del
   formulario; valores inferiores rechazan la petición antes de la validación de
   Media. Debe documentarse en `docs/getting-started/installation.md` y
-  `docs/administration/secure-deployment.md`.
+  `docs/administration/secure-deployment.md` como preparación para el incremento
+  previsto, sin presentar el alta con variantes como ya disponible.
 
 ## 6. Calidad, seguridad y deuda
 

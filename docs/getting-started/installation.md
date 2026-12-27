@@ -50,11 +50,11 @@ público se selecciona con `MEDIA_DISK` y por defecto es `media`; su raíz es
 pública se genera desde el disco y su base es `APP_URL + /storage/media`. Véase
 [Media](../developers/media.md) y [Gestión de Media](../administration/media.md).
 
-Las subidas de Media requieren `upload_max_filesize >= 3M`. El alta con
-variantes puede enviar hasta 10 archivos y 10 MiB en una sola petición, por lo
-que se necesita `post_max_size >= 12M`, `max_file_uploads >= 10` y, si hay
-proxy, `client_max_body_size >= 12m` o superior. Los detalles operativos están
-en
+Las subidas de Media requieren `upload_max_filesize >= 3M`. El alta actual sube
+un único archivo. El incremento previsto de alta con variantes podrá enviar
+hasta 10 archivos y 10 MiB en una sola petición; para preparar el servidor se
+necesitan `post_max_size >= 12M`, `max_file_uploads >= 10` y, si hay proxy,
+`client_max_body_size >= 12m` o superior. Los detalles operativos están en
 [Despliegue seguro](../administration/secure-deployment.md#almacenamiento-de-media).
 
 Comprobar el resultado con:

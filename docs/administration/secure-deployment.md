@@ -114,8 +114,9 @@ MEDIA_DISK=media
   limita la espera de adquisición (5 s por defecto). La validación multi-proceso
   corresponde al despliegue.
 
-El límite por archivo es 3 MiB. El alta con variantes puede enviar hasta 10
-archivos y 10 MiB en una sola petición. Configurar en PHP:
+El límite por archivo es 3 MiB. El alta actual sube un único archivo. El
+incremento previsto de alta con variantes podrá enviar hasta 10 archivos y
+10 MiB en una sola petición; para preparar el servidor, configurar en PHP:
 
 ```ini
 upload_max_filesize = 3M
@@ -186,7 +187,8 @@ Consultar [Instalación](../getting-started/installation.md) y
 
 - `php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"` devuelve `0`.
 - `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 10` y,
-  si hay proxy, `client_max_body_size >= 12m` equivalente o superior.
+  si hay proxy, `client_max_body_size >= 12m` equivalente o superior; estos
+  mínimos preparan el servidor para el incremento previsto de alta con variantes.
 - `storage/app/public/media/{publicId}/...` es accesible a través de
   `/storage/media/{publicId}/...` con `storage:link`; un archivo inexistente
   responde `404`.

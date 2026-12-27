@@ -98,9 +98,10 @@ Antes de persistir se comprueba:
 - imagen interpretable mediante `getimagesize` y MIME coincidente;
 - tamaño máximo de 3 MiB por archivo;
 - tamaño total de 10 MiB y 10 archivos por Media, comprobados en creación y
-  reemplazo; el alta con variantes puede enviar hasta 10 archivos y 10 MiB en
-  una sola petición, por lo que PHP y el proxy deben aceptar `post_max_size >= 12M`,
-  `max_file_uploads >= 10` y `client_max_body_size >= 12m`;
+  reemplazo; el incremento previsto de alta con variantes podrá enviar hasta 10
+  archivos y 10 MiB en una sola petición, por lo que PHP y el proxy deberán
+  aceptar `post_max_size >= 12M`, `max_file_uploads >= 10` y
+  `client_max_body_size >= 12m`;
 - dimensiones entre 1×1 y 5.000×5.000, con un máximo de 25 MP;
 - checksum SHA-256 calculado antes de escribir en base de datos;
 - nombre original saneado y limitado a 255 caracteres; se eliminan controles,
