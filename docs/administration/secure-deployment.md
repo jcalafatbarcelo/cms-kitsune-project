@@ -109,8 +109,10 @@ MEDIA_DISK=media
 - GCS/CDN futuro podrá reutilizar `storage_disk` y `MediaUrlGenerator`; no se
   implementa en este incremento.
 - Los reemplazos y borrados de Media usan `Cache::lock`; el store debe compartir
-  locks entre procesos y tener TTL suficiente (10 s) para cubrir la escritura y
-  la transacción. La validación multi-proceso corresponde al despliegue.
+  locks entre procesos. `media.locks.ttl` define el lease (60 s por defecto, con
+  mínimo efectivo de 2 s) y se renueva durante la operación; `media.locks.wait`
+  limita la espera de adquisición (5 s por defecto). La validación multi-proceso
+  corresponde al despliegue.
 
 El límite por archivo es 3 MiB. Configurar en PHP:
 

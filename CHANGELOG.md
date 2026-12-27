@@ -8,6 +8,21 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Añadido
 
+- `MED-02` amplía Media con los perfiles `content` y `opengraph`, variantes
+  manuales `w{width}` derivadas del ancho real, varios formatos por variante con
+  dimensiones cruzadas, alta, reemplazo y baja de archivos por ranura en la
+  edición y auditoría `media.file.add`, `media.file.replace` y
+  `media.file.delete`. Incluye `MediaRenderData`, el parcial público
+  `public/media/picture.blade.php` con `<picture>`, `srcset` y `sizes`, y estilos
+  globales mobile-first en `public.css`. La edición y el alta se organizan en
+  paneles; las tarjetas de archivo pliegan Reemplazar y Quitar y las zonas de
+  subida admiten arrastrar y soltar. Endurece el listado con paginación de 25,
+  el lease configurable del lock `media:mutate:{mediaId}` con detección de
+  escritor obsoleto, staging y publicación con rename en el disco local,
+  compensación acotada a la versión esperada, limpieza posterior best-effort,
+  contrato transaccional para las mutaciones de archivo y
+  fixtures PNG válidos.
+
 - Identidad interna obligatoria para Pages mediante `name` y `name_key`, con
   unicidad Unicode portable, selectores administrativos por nombre y una capa
   visual accesible y responsive para Pages, Menus y el panel. Incluye una navbar
@@ -265,6 +280,15 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
   corrigiendo los advisories `PKSA-8dv1-1nwm-344v`, `PKSA-k1tg-4k6j-w4xf`,
   `PKSA-vqxj-j8fm-1q3k`, `PKSA-9r8k-3vgs-8f3v`, `PKSA-pbtx-4qgh-mmkh` y
   `PKSA-2vy6-qchn-f13r`, y restableciendo `Composer security audit`.
+- Actualizados `laravel/framework` a `13.48.0`, `nwidart/laravel-modules` a
+  `13.6.1`, `laravel/boost` a `2.11.1`, `laravel/pint` a `1.33.0`,
+  `pestphp/pest` a `5.4.0`, `league/commonmark` a `2.11.5`, `nesbot/carbon` a
+  `3.17.0`, `vlucas/phpdotenv` a `5.8.1` y los componentes Symfony afectados a
+  `8.2.2`, corrigiendo los advisories publicados en diciembre de 2026 y
+  restableciendo `Composer security audit`.
+- Actualizados `tinymce` a `8.11.1`, con parches de seguridad XSS,
+  `concurrently` a `10.1.0` y `vite` a `8.4.1`; `actions/setup-node` a `v7.2.0` y
+  `shivammathur/setup-php` a `2.41.0`.
 
 ### Eliminado
 
@@ -276,4 +300,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-06 21:47 UTC
+Fecha de última modificación: 2026-12-27 00:13 UTC

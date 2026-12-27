@@ -66,9 +66,16 @@ class MediaStorage
         return new StoredMediaFile($diskName, $key);
     }
 
-    public function key(string $publicId, MediaProfile $profile, MediaVariant $variant, MediaFormat $format): string
+    public function key(string $publicId, MediaProfile $profile, MediaVariant|string $variant, MediaFormat $format): string
     {
-        return sprintf('%s/%s/%s.%s', $publicId, $profile->value, $variant->value, $format->value);
+        return sprintf('%s/%s/%s.%s', $publicId, $profile->value, $variant instanceof MediaVariant ? $variant->value : $variant, $format->value);
+    }
+
+    public function publish(StoredMediaFile $staged, string $key): void
+    {
+        if (! $this->disk($staged->disk)->move($staged->key, $key)) {
+            throw new RuntimeException('The staged file could not be published.');
+        }
     }
 
     public function get(string $diskName, string $key): ?string

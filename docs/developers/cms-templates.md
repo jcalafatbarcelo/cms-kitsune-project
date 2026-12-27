@@ -105,6 +105,35 @@ El componente obtiene un árbol ya localizado y filtrado desde Navigation y lo
 entrega al Blade `public.navigation.menu`; no acepta una clave, ruta o template
 procedente de la petición.
 
+## Imágenes de contenido
+
+`Templates/Base` distribuye el parcial
+`Resources/views/public/media/picture.blade.php`, disponible en el namespace
+`cms-template-base::public.media.picture`. No es una presentación: se incluye
+desde cualquier Blade y recibe una `Media` del dominio, el `locale` y un único
+array `$options` con `sizes` (`100vw` por defecto), `loading` (`lazy` por defecto;
+`eager` o `null` para omitirlo) y `decoding` (`async` por defecto). No lee esas
+variables sueltas del template padre:
+
+```blade
+@include('cms-template-base::public.media.picture', [
+    'media' => $media,
+    'locale' => $locale,
+    'options' => [
+        'sizes' => '(min-width: 768px) 50vw, 100vw',
+        'loading' => 'eager',
+    ],
+])
+```
+
+El parcial resuelve los datos con `MediaRenderData`, emite `<picture>` cuando hay
+archivos de `content` con un `<source>` por formato de compatibilidad y un `<img>`
+de respaldo con `srcset`, `sizes`, `width`, `height`, `alt` y `title` cuando
+exista. Una Media decorativa emite `alt=""` sin `title`; sin archivos de `content`
+no se renderiza nada. Los estilos globales de `picture`, `img` y
+`figure:has(> figcaption)` viven en `resources/css/public.css`; el contenedor
+padre define el ancho y el alto disponible. No se añaden clases propias de Media.
+
 ## Operación
 
 Después de desplegar un paquete compatible:

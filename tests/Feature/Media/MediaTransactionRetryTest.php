@@ -1,16 +1,15 @@
 <?php
 
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
 use Modules\Media\Models\MediaFile;
 use Modules\Media\Models\MediaTranslation;
 use Modules\Media\Services\MediaManager;
+use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
 
-uses(DatabaseMigrations::class);
-
 beforeEach(function () {
+    MediaDatabase::reset();
     Storage::fake('media');
 });
 

@@ -34,7 +34,7 @@
                     </thead>
                     <tbody>
                     @foreach($media as $item)
-                        @php($file = $item->files->first())
+                        @php($file = $item->files->first(fn ($candidate) => $candidate->profile === 'content' && $candidate->variant_key === 'default'))
                         @php($localized = $item->localized($defaultLocale, $defaultLocale))
                         <tr>
                             <td>
@@ -56,6 +56,9 @@
                     </tbody>
                 </table>
             </div>
+            @if($media->hasPages())
+                {{ $media->links() }}
+            @endif
         @endif
     </section>
 </main>

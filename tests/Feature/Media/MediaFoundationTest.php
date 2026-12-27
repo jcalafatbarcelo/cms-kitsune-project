@@ -5,7 +5,6 @@ use App\Services\Admin\AdminAuditLogger;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,11 +20,11 @@ use Modules\Media\Models\MediaTranslation;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaStorage;
 use Nwidart\Modules\Facades\Module;
+use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
 
-uses(RefreshDatabase::class);
-
 beforeEach(function () {
+    MediaDatabase::reset();
     Storage::fake('media');
 });
 
@@ -170,8 +169,8 @@ test('invalid files are rejected without rows or partial files', function () {
         'executable' => [MediaFixtures::upload('program.exe', "MZ\x90\x00\x03\x00\x00\x00"), 'invalid-file'],
         'mismatched extension' => [MediaFixtures::upload('photo.png', MediaFixtures::jpeg()), 'invalid-file'],
         'too large' => [MediaFixtures::upload('huge.png', MediaFixtures::png().str_repeat("\0", 3 * 1024 * 1024)), 'too-large'],
-        'dimension limit' => [MediaFixtures::pngUpload('wide.png', 5001, 1), 'dimensions'],
-        'zero dimension' => [MediaFixtures::pngUpload('zero.png', 0, 1), 'dimensions'],
+        'dimension limit' => [MediaFixtures::upload('wide.png', MediaFixtures::pngWithHeader(5001, 1)), 'dimensions'],
+        'zero dimension' => [MediaFixtures::upload('zero.png', MediaFixtures::pngWithHeader(0, 1)), 'dimensions'],
     ];
 
     foreach ($cases as $case => [$upload, $errorKey]) {
@@ -374,7 +373,7 @@ test('a replacement waits for the per-media lock and fails without touching the 
     $manager = app(MediaManager::class);
     $media = $manager->create(MediaFixtures::pngUpload(), false, ['en' => ['alt' => 'A cat']]);
     $original = $media->files()->sole();
-    $lock = Cache::lock('media:replace:'.$media->id, 10);
+    $lock = Cache::lock('media:mutate:'.$media->id, 10);
     expect($lock->get())->toBeTrue();
 
     try {
@@ -395,7 +394,7 @@ test('deletion waits for the replacement lock and leaves no orphan or replacemen
     $manager = app(MediaManager::class);
     $media = $manager->create(MediaFixtures::pngUpload(), false, ['en' => ['alt' => 'A cat']]);
     $file = $media->files()->sole();
-    $lock = Cache::lock('media:replace:'.$media->id, 10);
+    $lock = Cache::lock('media:mutate:'.$media->id, 10);
     expect($lock->get())->toBeTrue();
 
     try {
@@ -539,15 +538,15 @@ test('a disk write failure during replacement keeps the previous file and metada
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('exists')->once()->andReturnTrue();
     $disk->shouldReceive('get')->once()->andReturn($originalContents);
-    $attempts = 0;
-    $disk->shouldReceive('put')->twice()->andReturnUsing(function () use (&$attempts, $mode): bool {
-        $attempts++;
-
-        if ($attempts === 1 && $mode === 'throw') {
+    $disk->shouldReceive('put')->twice()->andReturnUsing($realDisk->put(...));
+    $disk->shouldReceive('delete')->once()->andReturnUsing($realDisk->delete(...));
+    $disk->shouldReceive('move')->once()->andReturnUsing(function ($from, $to) use ($realDisk, $mode): bool {
+        $realDisk->put($to, substr($realDisk->get($from), 0, 7));
+        if ($mode === 'throw') {
             throw new RuntimeException('write failed');
         }
 
-        return $attempts !== 1;
+        return false;
     });
     Storage::set('media', $disk);
 
@@ -608,6 +607,8 @@ test('a failed replacement compensation logs without exposing the key', function
     $disk->shouldReceive('exists')->once()->andReturnTrue();
     $disk->shouldReceive('get')->once()->andReturn($originalContents);
     $disk->shouldReceive('put')->twice()->andReturn(true, false);
+    $disk->shouldReceive('move')->once()->andReturnTrue();
+    $disk->shouldReceive('delete')->once()->andReturnTrue();
     Storage::set('media', $disk);
 
     $audit = Mockery::mock(AdminAuditLogger::class);

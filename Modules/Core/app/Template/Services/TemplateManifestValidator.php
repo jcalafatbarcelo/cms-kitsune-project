@@ -19,6 +19,10 @@ class TemplateManifestValidator
     private const MEDIA_METADATA_UI_KEYS = [
         'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help',
         'admin.media.errors.invalid-file', 'admin.media.errors.too-large', 'admin.media.errors.dimensions',
+        'admin.media.errors.lease-lost', 'admin.media.errors.stale-file', 'admin.media.errors.nested-transaction',
+        'admin.media.files', 'admin.media.profile', 'admin.media.variant', 'admin.media.content', 'admin.media.opengraph',
+        'admin.media.add-file', 'admin.media.add-file-help', 'admin.media.choose-file', 'admin.media.dropzone-help', 'admin.media.remove-file', 'admin.media.replace-action', 'admin.media.remove-action', 'admin.media.errors.slot-occupied', 'admin.media.errors.default-required', 'admin.media.errors.multiple-files',
+        'admin.media.file-deleted', 'admin.media.file-deleted-with-warning', 'admin.media.replaced-with-warning',
         'admin.media.errors.alt-required', 'admin.media.errors.alt-must-be-empty', 'admin.media.errors.url-unavailable', 'admin.media.errors.generic',
     ];
 

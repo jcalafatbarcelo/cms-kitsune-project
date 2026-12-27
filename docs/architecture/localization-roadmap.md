@@ -15,7 +15,8 @@ mezclar incrementos ni presentar capacidades previstas como disponibles.
 > incorporará al backoffice en LOC-04. El contenido editorial `rich-text` de Pages
 > ya admite valores por traducción con fallback. La pantalla de backoffice para
 > idiomas y overrides, su auditoría y PageBuilder traducible siguen pendientes.
-> MED-01 entrega `alt`/`title` localizados con fallback y está en revisión.
+> MED-01 y MED-02 entregan `alt`/`title` localizados con fallback y están
+> completados.
 
 Fuentes prescriptivas relacionadas:
 

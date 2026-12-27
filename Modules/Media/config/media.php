@@ -2,6 +2,8 @@
 
 return [
     'disk' => env('MEDIA_DISK', 'media'),
+    'pagination' => ['per_page' => 25],
+    'locks' => ['ttl' => 60, 'wait' => 5],
 
     'limits' => [
         'file_bytes' => 3 * 1024 * 1024,

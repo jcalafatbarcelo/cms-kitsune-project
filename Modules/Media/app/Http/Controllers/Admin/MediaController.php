@@ -4,14 +4,17 @@ namespace Modules\Media\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Admin\AdminPresentation;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Modules\Core\Language\Models\Language;
 use Modules\Core\Language\Models\LanguageSetting;
 use Modules\Core\Template\Enums\CmsPresentation;
+use Modules\Media\Enums\MediaProfile;
 use Modules\Media\Exceptions\MediaOperationException;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\MediaManager;
@@ -29,11 +32,15 @@ class MediaController extends Controller
     public function index(AdminPresentation $presentation): Response
     {
         $defaultLocale = $this->defaultLocale();
-        $media = Media::query()->with(['translations.language', 'files'])->orderByDesc('id')->get();
+        $media = Media::query()->with([
+            'translations.language',
+            'files' => fn ($query) => $query->orderBy('id'),
+        ])->orderByDesc('id')
+            ->paginate(config('media.pagination.per_page'))->withQueryString();
         $urls = [];
         $urlWarning = null;
 
-        foreach ($media->flatMap->files as $file) {
+        foreach ($media->getCollection()->flatMap->files as $file) {
             try {
                 $urls[$file->id] = $this->urls->url($file);
             } catch (RuntimeException) {
@@ -43,7 +50,6 @@ class MediaController extends Controller
 
         $data = [
             'media' => $media,
-            'languages' => Language::query()->orderBy('id')->get(),
             'defaultLocale' => $defaultLocale,
             'urls' => $urls,
             'urlWarning' => $urlWarning,
@@ -132,7 +138,46 @@ class MediaController extends Controller
         return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', ['type' => 'success', 'key' => 'admin.media.updated']);
     }
 
-    public function replace(int $mediaId, Request $request, AdminPresentation $presentation): RedirectResponse
+    public function addFile(int $mediaId, Request $request, AdminPresentation $presentation): RedirectResponse
+    {
+        $values = $request->validate(['profile' => ['required', Rule::enum(MediaProfile::class)], 'file' => ['required', 'file']]);
+        try {
+            $this->media->addFile($mediaId, MediaProfile::from($values['profile']), $values['file']);
+        } catch (MediaOperationException $exception) {
+            return $this->failure($presentation, $exception->uiKey(), 'admin.media.edit', $mediaId);
+        } catch (ModelNotFoundException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->failure($presentation, 'admin.media.errors.generic', 'admin.media.edit', $mediaId);
+        }
+
+        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', ['type' => 'success', 'key' => 'admin.media.updated']);
+    }
+
+    public function deleteFile(int $mediaId, int $fileId, Request $request, AdminPresentation $presentation): RedirectResponse
+    {
+        $request->validate(['confirm_delete' => ['accepted']]);
+        try {
+            $cleaned = $this->media->deleteFile($mediaId, $fileId);
+        } catch (MediaOperationException $exception) {
+            return $this->failure($presentation, $exception->uiKey(), 'admin.media.edit', $mediaId);
+        } catch (ModelNotFoundException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->failure($presentation, 'admin.media.errors.generic', 'admin.media.edit', $mediaId);
+        }
+
+        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', [
+            'type' => $cleaned ? 'success' : 'warning',
+            'key' => $cleaned ? 'admin.media.file-deleted' : 'admin.media.file-deleted-with-warning',
+        ]);
+    }
+
+    public function replace(int $mediaId, Request $request, AdminPresentation $presentation, ?int $fileId = null): RedirectResponse
     {
         $validator = Validator::make($request->all(), ['file' => ['required', 'file']]);
 
@@ -149,16 +194,25 @@ class MediaController extends Controller
         }
 
         try {
-            $this->media->replace($mediaId, $file);
+            if ($fileId === null) {
+                $this->media->replace($mediaId, $file);
+            } else {
+                $this->media->replaceFile($mediaId, $fileId, $file);
+            }
         } catch (MediaOperationException $exception) {
             return $this->failure($presentation, $exception->uiKey(), 'admin.media.edit', $mediaId);
+        } catch (ModelNotFoundException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->failure($presentation, 'admin.media.errors.'.MediaOperationException::GENERIC, 'admin.media.edit', $mediaId);
         }
 
-        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', ['type' => 'success', 'key' => 'admin.media.replaced']);
+        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', [
+            'type' => $this->media->cleanupPending() ? 'warning' : 'success',
+            'key' => $this->media->cleanupPending() ? 'admin.media.replaced-with-warning' : 'admin.media.replaced',
+        ]);
     }
 
     public function delete(int $mediaId, Request $request, AdminPresentation $presentation): RedirectResponse
@@ -198,13 +252,13 @@ class MediaController extends Controller
         $previews = $languages->mapWithKeys(
             fn (Language $language) => [$language->id => $media->localizedDetails($language->locale, $defaultLocale)],
         )->all();
-        $file = $media->files->first();
-        $url = null;
+        $default = $media->files->where('profile', 'content')->firstWhere('variant_key', 'default');
+        $urls = [];
         $urlWarning = null;
 
-        if ($file !== null) {
+        foreach ($media->files as $file) {
             try {
-                $url = $this->urls->url($file);
+                $urls[$file->id] = $this->urls->url($file);
             } catch (RuntimeException) {
                 $urlWarning = $presentation->text('admin.media.errors.url-unavailable');
             }
@@ -215,7 +269,8 @@ class MediaController extends Controller
             'languages' => $languages,
             'defaultLocale' => $defaultLocale,
             'previews' => $previews,
-            'url' => $url,
+            'url' => $urls[$default?->id] ?? null,
+            'urls' => $urls,
             'urlWarning' => $urlWarning,
         ];
     }

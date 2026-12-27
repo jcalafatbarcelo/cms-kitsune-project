@@ -12,8 +12,10 @@ requiere sesión y se describe en [Media](../developers/media.md).
 
 `/admin/media` muestra las Medias con miniatura, nombre original, formato,
 dimensiones, tamaño y enlace de edición; no incluye el formulario de subida. La
-miniatura usa `alt` vacío cuando la Media es decorativa. El botón **Create
-media** abre `/admin/media/new`.
+miniatura usa `alt` vacío cuando la Media es decorativa. El listado se pagina de
+25 en 25, con orden de creación descendente, y conserva los parámetros de la
+consulta en los enlaces de paginación. El botón **Create media** abre
+`/admin/media/new`.
 
 En `/admin/media/new` se selecciona el archivo, se marca si es decorativa y se
 introducen `alt` y `title` para **todos** los idiomas instalados. El `alt` del
@@ -40,6 +42,46 @@ desde ese disco. Mantener los discos anteriores configurados mientras existan
 archivos antiguos. La entrega la realiza el servidor web o CDN; no hay un
 controlador PHP que añada cabeceras de imagen.
 
+## Perfiles, variantes y archivos
+
+La edición organiza el contenido en paneles. **Files** muestra una tarjeta por
+`(profile, variant, format)` con miniatura, nombre, perfil, variante y su ancho
+(`w400 · 400 px`), formato, dimensiones y tamaño; las acciones **Reemplazar** y
+**Quitar** están plegadas para no abrir el selector de archivos por accidente.
+El perfil `content` contiene el archivo original en `default` y variantes
+manuales cuya clave es `w{width}`, derivada del ancho real del archivo subido. El
+perfil `opengraph` solo admite `default`.
+
+**Add file** permite elegir únicamente el perfil. En `content` el servidor lee el
+ancho real y reutiliza `default` si coincide con el original; en `opengraph` la
+variante es siempre `default`. El formato se deriva del MIME real. Todos los
+formatos de una misma variante deben compartir ancho y alto y un ancho y formato
+ya ocupados remiten a **Reemplazar**. Un valor de variante enviado por el
+formulario se ignora.
+
+Las zonas de subida aceptan **arrastrar y soltar** un único archivo además del
+selector de archivos, tanto al crear una Media como al añadir o reemplazar un
+archivo. Si se arrastran varios, se rechazan con un aviso y no se selecciona
+ninguno. El nombre del archivo seleccionado se muestra antes de enviar el
+formulario.
+
+`content/default` no se puede quitar, solo reemplazar, y una Media no puede
+quedarse sin él. El resto de variantes de `content` y el perfil `opengraph` son
+opcionales y se eliminan con confirmación explícita. **Reemplazar** conserva
+perfil y variante, admite otro formato y, si el formato cambia, elimina el
+archivo anterior tras el éxito.
+
+Los límites de 20 archivos y 30 MiB por Media cuentan todos los perfiles y
+variantes y se comprueban antes de escribir. No hay redimensionado automático:
+una imagen sin redimensionar crea una variante de su ancho real y el operador
+debe corregirla fuera del CMS. Cada mutación de archivo de las rutas nuevas se
+registra como `media.file.add`, `media.file.replace` o `media.file.delete` en la
+auditoría. La ruta heredada **Reemplazar archivo** de la Media conserva el evento
+`media.replace` y reemplaza `content/default`; las acciones de la lista de
+archivos usan `media.file.*`. Si el archivo anterior no se puede eliminar después
+de confirmar la operación, la pantalla muestra un aviso de limpieza pendiente y
+la mutación sigue siendo válida.
+
 ## Reemplazo y borrado
 
 **Reemplazar archivo** cambia el contenido. Si conserva el formato, mantiene la
@@ -48,13 +90,16 @@ y una URL nueva. En ambos casos incrementa `version` y `MediaUrlGenerator` añad
 `?v={version}` para invalidar caché; actualiza formato, dimensiones, tamaño y
 checksum. El archivo anterior se elimina tras el éxito cuando el formato cambia.
 Si falla la escritura, la base de datos o la auditoría, se conserva el archivo y
-los metadatos anteriores.
+los metadatos anteriores. Si el archivo anterior no se puede eliminar después de
+confirmar la operación, se muestra un aviso de limpieza pendiente.
 
 El borrado es físico: elimina las filas de la Media, sus traducciones y sus
 metadatos, y solicita el borrado del archivo del disco. El evento de auditoría se
 conserva. La pantalla exige marcar una casilla de confirmación antes de habilitar
-el envío; el servidor rechaza el borrado sin ella. `MED-01` no bloquea el borrado
-por referencias porque todavía no existen consumidores.
+el envío; el servidor rechaza el borrado sin ella. `MED-02` no bloquea el borrado
+por referencias porque todavía no existen consumidores. Una referencia a una
+Media eliminada se degrada al placeholder del embed. El bloqueo de borrado con
+enlaces a los consumidores queda anotado como mejora futura.
 
 Si uno o más archivos no se pueden eliminar del disco, las filas se eliminan
 igual que la Media y el backoffice muestra un aviso de advertencia. La aplicación
@@ -64,8 +109,9 @@ esfuerzo y puede dejar un huérfano.
 
 ## Edición
 
-En `/admin/media/{id}/edit` se muestra el archivo actual y se editan `alt` y
-`title` por cada idioma instalado. Cada idioma incluye una previsualización de
+En `/admin/media/{id}/edit` se muestran los archivos como tarjetas, una por
+combinación de perfil, variante y formato, y se editan `alt` y `title`
+por cada idioma instalado. Cada idioma incluye una previsualización de
 solo lectura con la imagen, el `alt` y `title` efectivos tras fallback y una
 indicación cuando el valor procede del idioma predeterminado de frontend. En una
 imagen decorativa el `alt` efectivo es `""` y se marca como decorativa. Si un idioma no tiene `title`, se usa el del
@@ -99,6 +145,9 @@ estables:
 - dimensiones no admitidas;
 - texto alternativo obligatorio en el idioma predeterminado;
 - texto alternativo no permitido en una imagen decorativa;
+- ranura ocupada: el ancho y formato ya existen, use **Reemplazar**;
+- `content/default` solo se puede reemplazar, no quitar;
+- bloqueo perdido o archivo modificado por otro proceso: recargue y reintente;
 - error genérico para fallos desconocidos.
 
 Un fallo de validación, base de datos o auditoría en creación revierte la

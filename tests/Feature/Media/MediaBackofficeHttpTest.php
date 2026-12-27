@@ -3,17 +3,19 @@
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
 use App\Services\Admin\SuperAdminBootstrap;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Enums\MediaProfile;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaUrlGenerator;
+use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
 
-uses(RefreshDatabase::class);
-
 beforeEach(function () {
+    MediaDatabase::reset();
     Storage::fake('media', ['url' => 'https://cdn.example.test/storage/media']);
 });
 
@@ -35,6 +37,9 @@ test('only the superadministrator can reach the Media backoffice', function () {
     $this->post('/admin/media/'.$media->id, [])->assertRedirect('/admin/login');
     $this->post('/admin/media/'.$media->id.'/replace', [])->assertRedirect('/admin/login');
     $this->post('/admin/media/'.$media->id.'/delete')->assertRedirect('/admin/login');
+    $this->post('/admin/media/'.$media->id.'/files', [])->assertRedirect('/admin/login');
+    $this->post('/admin/media/'.$media->id.'/files/1/replace', [])->assertRedirect('/admin/login');
+    $this->post('/admin/media/'.$media->id.'/files/1/delete')->assertRedirect('/admin/login');
 
     $editor = User::factory()->create();
     $this->actingAs($editor)->get('/admin/media')->assertForbidden();
@@ -44,13 +49,34 @@ test('only the superadministrator can reach the Media backoffice', function () {
     $this->actingAs($editor)->post('/admin/media/'.$media->id, [])->assertForbidden();
     $this->actingAs($editor)->post('/admin/media/'.$media->id.'/replace', [])->assertForbidden();
     $this->actingAs($editor)->post('/admin/media/'.$media->id.'/delete')->assertForbidden();
+    $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files', [])->assertForbidden();
+    $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files/1/replace', [])->assertForbidden();
+    $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files/1/delete')->assertForbidden();
 
     $this->actingAs($admin)->get('/admin/media')
         ->assertOk()
         ->assertSee('Media')
         ->assertSee('href="'.route('admin.media.index').'" class="is-active" aria-current="page"', false);
-    $this->actingAs($admin)->get('/admin/media/new')->assertOk();
+    $this->actingAs($admin)->get('/admin/media/new')->assertOk()
+        ->assertSee('data-media-dropzone', false)
+        ->assertSee('Drag an image here or choose a file.', false);
     $this->actingAs($admin)->get('/admin/media/'.$media->id.'/edit')->assertOk();
+});
+
+test('the Media list generates URLs only for the requested page and preserves its query', function () {
+    [$admin, $oldest] = mediaBackofficeFixtures();
+    $manager = app(MediaManager::class);
+    for ($index = 1; $index <= 25; $index++) {
+        $manager->create(MediaFixtures::pngUpload("new-{$index}.png"), true, []);
+    }
+
+    $this->mock(MediaUrlGenerator::class)->shouldReceive('url')->once()
+        ->withArgs(fn ($file) => $file->media_id === $oldest->id)
+        ->andReturn('/oldest.png');
+
+    $this->actingAs($admin)->get('/admin/media?filter=current&page=2')
+        ->assertOk()->assertSee('cat.png')->assertSee('/oldest.png')
+        ->assertDontSee('new-1.png')->assertSee('filter=current&amp;page=1', false);
 });
 
 test('Media mutations reject an invalid CSRF token', function () {
@@ -62,6 +88,79 @@ test('Media mutations reject an invalid CSRF token', function () {
     $this->post('/admin/media/'.$media->id, [])->assertStatus(419);
     $this->post('/admin/media/'.$media->id.'/replace', [])->assertStatus(419);
     $this->post('/admin/media/'.$media->id.'/delete')->assertStatus(419);
+    $base = '/admin/media/'.$media->id.'/files';
+    foreach ([$base, $base.'/1/replace', $base.'/1/delete'] as $path) {
+        $this->post($path)->assertStatus(419);
+    }
+});
+
+test('only the administrator manages file slots from the edit table', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $base = '/admin/media/'.$media->id.'/files';
+    $this->actingAs(User::factory()->create());
+    foreach ([$base, $base.'/1/replace', $base.'/1/delete'] as $path) {
+        $this->post($path)->assertForbidden();
+    }
+    $this->actingAs($admin)->post($base, ['file' => MediaFixtures::pngUpload('large.png', 8, 2), 'profile' => 'content', 'variant_key' => 'w99'])
+        ->assertSessionHas('admin_flash.key', 'admin.media.updated');
+    $file = $media->files()->where('variant_key', 'w8')->sole();
+    $this->get('/admin/media/'.$media->id.'/edit')->assertOk()
+        ->assertSee('class="c-adminfilelist"', false)->assertSee('class="c-adminpanel"', false)
+        ->assertSee('data-media-dropzone', false)
+        ->assertSee('Drag an image here or choose a file.', false)
+        ->assertSee('Choose file')
+        ->assertSee('class="c-adminform"', false)->assertSee('class="c-adminbutton"', false)
+        ->assertSee('width="56" height="56"', false)
+        ->assertSee('aria-label="Replace file: large.png (w8)"', false)
+        ->assertSee('aria-label="Remove file: large.png (w8)"', false)
+        ->assertSee('class="c-admindisclosure"', false)
+        ->assertSee('The variant is taken from the image width.', false)
+        ->assertSee('8 px')
+        ->assertSee('Add file')->assertSee('large.png')->assertSee('8×2')->assertSee('w8')->assertDontSee('name="variant_key"', false);
+    $this->post($base.'/'.$file->id.'/replace', ['file' => MediaFixtures::pngUpload('changed.png', 8, 2)])->assertSessionHasNoErrors();
+    $this->post($base.'/'.$file->id.'/delete')->assertSessionHasErrors('confirm_delete');
+    $this->post($base.'/'.$file->id.'/delete', ['confirm_delete' => 1])
+        ->assertSessionHas('admin_flash.type', 'success')
+        ->assertSessionHas('admin_flash.key', 'admin.media.file-deleted');
+    expect($file->fresh())->toBeNull();
+});
+
+test('file removal reports a pending cleanup when the storage cannot delete the file', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $file = app(MediaManager::class)->addFile($media->id, MediaProfile::OpenGraph, MediaFixtures::pngUpload('social.png'));
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('delete')->once()->andReturnFalse();
+    Storage::set('media', $disk);
+    Log::spy();
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/files/'.$file->id.'/delete', ['confirm_delete' => 1])
+        ->assertSessionHas('admin_flash.type', 'warning')
+        ->assertSessionHas('admin_flash.key', 'admin.media.file-deleted-with-warning');
+
+    Log::shouldHaveReceived('warning')->with('Media post-commit cleanup pending.')->once();
+});
+
+test('file slots reject identifiers from another Media and the audit filter accepts file operations', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $other = app(MediaManager::class)->create(MediaFixtures::pngUpload('other.png'), true, []);
+    $foreign = $other->files()->sole();
+    $base = '/admin/media/'.$media->id.'/files/'.$foreign->id;
+
+    $this->actingAs($admin)->post($base.'/replace', ['file' => MediaFixtures::pngUpload('new.png', 2, 2)])->assertNotFound();
+    $this->actingAs($admin)->post($base.'/delete', ['confirm_delete' => 1])->assertNotFound();
+    $this->actingAs($admin)->get('/admin/audit?operation=media.file.add&entity_type=media')->assertOk();
+    expect($foreign->fresh())->not->toBeNull();
+});
+
+test('the Media list uses the default content file when variants and OpenGraph exist', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $manager = app(MediaManager::class);
+    $manager->addFile($media->id, MediaProfile::OpenGraph, MediaFixtures::jpegUpload('social.jpg'));
+    $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::pngUpload('wide.png', 7, 3));
+
+    $this->actingAs($admin)->get('/admin/media')->assertOk()
+        ->assertSee('cat.png')->assertSee('1×1')
+        ->assertDontSee('social.jpg')->assertDontSee('wide.png');
 });
 
 test('the superadministrator creates media with all installed languages and sees it in the list', function () {

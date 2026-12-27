@@ -2,12 +2,14 @@
 
 ## Estado
 
-`Modules/Media` implementa la fundación `MED-01`: entidades reutilizables,
-metadatos localizados, validación de archivos, disco público, autorización,
-auditoría y una URL de entrega estable servida por el servidor web. No incluye
-variantes responsive, formatos de compatibilidad, el perfil OpenGraph,
-renderizado `picture`, integración con rich-text o PageBuilder, procesamiento de
-imágenes, SVG, AVIF, medios privados ni CDN.
+`Modules/Media` implementa la fundación `MED-01` y el incremento `MED-02`:
+entidades reutilizables, metadatos localizados, validación de archivos, disco
+público, autorización, auditoría y una URL de entrega estable servida por el
+servidor web. Añade los perfiles `content` y `opengraph`, variantes manuales por
+ancho real, formatos de compatibilidad por ranura, renderizado público
+`<picture>` y gestión de archivos por perfil desde el backoffice. No incluye
+procesamiento de imágenes, redimensionado, SVG, AVIF, medios privados, CDN,
+rich-text ni PageBuilder.
 
 ## Dominio
 
@@ -19,10 +21,11 @@ El módulo crea tres tablas:
 - `media_files`: metadatos del archivo por ranura, con único
   `(media_id, profile, variant_key, format)`.
 
-`MED-01` crea exactamente una ranura `content/default/{format}` por Media. Los
-enums `MediaProfile`, `MediaVariant` y `MediaFormat` validan los valores; la
-tabla admite filas futuras sin migración. `MediaFormat` admite `jpg`, `png`,
-`webp` y `gif`, y deriva el MIME y la extensión desde el contenido real.
+`MED-01` crea una ranura `content/default/{format}` por Media y `MED-02`
+generaliza las ranuras sin migración: `content` con `default` o `w{width}` y
+`opengraph` con `default`. Los enums `MediaProfile`, `MediaVariant` y
+`MediaFormat` validan los valores. `MediaFormat` admite `jpg`, `png`, `webp` y
+`gif`, y deriva el MIME y la extensión desde el contenido real.
 
 Los enums viven en `Modules/Media/app/Enums`; los modelos exponen
 `Media::localized($locale)`, que devuelve `alt` y `title` con fallback por campo
@@ -76,9 +79,14 @@ formato mantiene clave, ruta y URL, y cambia `checksum`, `version` y
 `format` y elimina el archivo anterior tras el éxito. En ambos casos incrementa
 `version` e invalida caché con `?v`. El reemplazo usa siempre el disco registrado;
 si `MEDIA_DISK` cambia, conserva host y ruta del disco original. Antes de escribir
-se valida la capacidad y se guarda el contenido anterior. Si falla la escritura,
-la base de datos o la auditoría, se conserva el archivo y los metadatos
-anteriores; si no había archivo anterior, se elimina el nuevo.
+se valida la capacidad. La escritura usa staging: los bytes nuevos se publican
+en la clave definitiva solo cuando la fila bloqueada conserva la versión y la
+clave leídas al inicio. Si falla la escritura, la base de datos o la auditoría,
+se restaura el contenido anterior únicamente si la ranura sigue apuntando a esa
+versión; si la Media o la ranura desaparecieron, no se recrean archivos. La ruta
+heredada `admin.media.replace` opera sobre `content/default` y, si hay varios
+formatos en esa ranura, elige de forma estable la fila de menor `id`, que es el
+archivo original.
 
 ## Validación de archivos
 
@@ -119,32 +127,130 @@ evita texto invisible o suplantación visual; se conservan ZWJ (U+200D) y los
 selectores de variación (U+FE00–FE0F y U+E0100–E01EF). No se crean traducciones
 automáticas ni stubs.
 
+## Perfiles y variantes
+
+`MediaProfile` declara los perfiles `content` y `opengraph`. En `content`, el
+archivo original vive en `default` y cada archivo adicional se identifica por el
+ancho real de píxel del archivo validado con la clave `w{width}`; no existe un
+catálogo cerrado de anchos ni un ancho objetivo que el archivo deba cumplir. Si
+el ancho coincide con `default`, el archivo se registra como formato de
+compatibilidad de la misma ranura. `opengraph` solo admite `default` y es
+opcional.
+
+La clave de ranura sigue siendo `(media_id, profile, variant_key, format)` y no
+requiere migración. Todos los formatos de una variante comparten ancho y alto.
+Añadir un ancho y formato ya ocupados se rechaza con la clave
+`slot-occupied`; un reemplazo conserva perfil y variante, admite otro formato,
+mantiene la clave con el mismo formato y elimina el archivo anterior tras el
+éxito con otro formato. `content/default` no se puede eliminar. Los límites de 20
+archivos y 30 MiB cuentan todos los perfiles y variantes y se validan antes de
+escribir.
+
+## Representación pública
+
+`MediaRenderData` resuelve los datos sin que la vista consulte modelos ni
+`Storage`:
+
+- `content($media, $locale, $defaultLocale)` devuelve `alt`, `title`, un
+  `<source>` por formato disponible y el formato de respaldo con `src`, `srcset`,
+  `width` y `height`. El respaldo se elige solo entre los formatos presentes en
+  `content/default`, en orden `jpg`, `png`, `gif`, `webp`; un formato que solo
+  existe en variantes menores se emite como `<source>`. Sin archivos de
+  `content` devuelve `null`.
+- `openGraph($media)` devuelve `url`, `type`, `width`, `height` y `alt` del perfil
+  `opengraph`, o `null`.
+
+`Templates/Base/Resources/views/public/media/picture.blade.php` emite `<picture>`
+cuando hay archivos de `content`; sin ellos no renderiza nada. Incluye `srcset`
+por ancho y un único array `$options` con `sizes` (`100vw` por defecto),
+`loading` (`lazy` por defecto; `eager` o ausente) y `decoding` (`async` por
+defecto), además de `width`/`height` del archivo `default` de respaldo para
+evitar saltos de layout. No lee `loading`, `sizes` ni `decoding` sueltos del
+template padre. Una Media decorativa emite `alt=""` y no emite `title`. Si el
+disco no expone una URL se propaga la excepción controlada y no se inventa una
+ruta. Los estilos son globales en `resources/css/public.css`: `picture` ocupa el
+ancho del contenedor y la imagen lo cubre con `object-fit: cover`;
+`figure:has(> figcaption)` usa un grid `minmax(0, 1fr) auto`. No se crean clases
+propias de Media.
+
 ## Concurrencia
 
-`replace()` y `delete()` se serializan con el lock `media:replace:{mediaId}` de
-caché. El TTL es de 10 segundos y la espera máxima de 5 segundos. El store de
-caché debe compartir locks entre todos los procesos que sirven el backoffice
-(`database`, Redis o Memcached; `file` solo es válido para un único host). La
-prueba multi-proceso real queda como validación de despliegue.
+`replace()`, `replaceFile()`, `addFile()`, `deleteFile()` y `delete()`
+deserializan sus mutaciones con el lock de caché `media:mutate:{mediaId}`.
+`create()` no usa ese lock porque la fila todavía no existe y el `public_id` se
+genera en la operación.
+`media.locks.ttl` configura su duración (60 segundos por defecto; el TTL efectivo
+nunca es inferior a 2 segundos) y `media.locks.wait` la espera máxima para
+adquirirlo (5 segundos).
+Antes de cada fase, el manager renueva el lease si ha cambiado el segundo desde
+la adquisición o la última renovación efectiva. Dentro del mismo segundo evita
+actualizar el mismo vencimiento: al inicio de la fase quedan al menos `ttl - 1`
+segundos. Si `refresh()` falla antes del commit, la operación se interrumpe. Una
+fase bloqueada durante más tiempo que el lease puede perderlo antes de la
+siguiente comprobación. El store de caché debe compartir locks entre todos los
+procesos que sirven el backoffice (`database`, Redis o Memcached; `file` solo es
+válido para un único host). La prueba multi-proceso real queda como validación
+de despliegue.
+
+El flujo de un reemplazo es:
+
+1. Los bytes nuevos se escriben en una clave aleatoria de staging del disco
+   registrado, fuera de la transacción y sin registrarse en base de datos, URL ni
+   auditoría.
+2. Dentro de la transacción se bloquea la fila, se compara la versión y la clave
+   leídas al inicio y, solo si coinciden, se publica el staging con `move` sobre
+   la clave definitiva. En un disco local `move` es un rename; un driver remoto
+   futuro deberá revisar esta operación en su ADR.
+3. Si la versión cambió o el lease se perdió antes de publicar, solo se limpia el
+   staging y no se toca el archivo definitivo. La compensación tras un fallo de
+   base de datos o auditoría restaura el contenido anterior únicamente si la
+   ranura sigue apuntando a la versión y clave esperadas; si la Media o la ranura
+   desaparecieron, no recrea archivos.
+4. La limpieza posterior al commit —borrar el archivo anterior tras un cambio de
+   formato o los archivos de una Media eliminada— es best-effort. Nunca convierte
+   una mutación confirmada en error. Si el lease ya no se posee, se omite el
+   borrado para no eliminar bytes de un escritor más reciente, se registra un
+   aviso sin claves y el backoffice muestra un aviso de limpieza pendiente cuando
+   la operación lo permite.
+
+Un fallo de proceso entre la publicación y el commit puede dejar bytes nuevos con
+los metadatos anteriores; es un riesgo aceptado, como en `MED-01`.
+
+`create()`, `replace()`, `replaceFile()`, `addFile()`, `deleteFile()` y
+`delete()` requieren que no exista una transacción externa. Si
+`DB::transactionLevel()` es positivo, lanzan `MediaOperationException` con clave
+`nested-transaction` antes de cambiar filas o archivos. El rollback externo no
+podría deshacer una escritura en disco. `updateMetadata()` puede ejecutarse
+dentro de otra transacción.
 
 ## Auditoría
 
 `AdminAuditLogger` incorpora las operaciones `media.create`, `media.update`,
-`media.replace` y `media.delete`, y el tipo de entidad `media`. Los estados
-auditados incluyen identidad, decorativa, traducciones y metadatos del archivo,
-pero nunca binarios, rutas internas, `storage_key` ni credenciales. La auditoría
+`media.replace`, `media.delete`, `media.file.add`, `media.file.replace` y
+`media.file.delete`, y el tipo de entidad `media`. Los estados auditados por
+archivo incluyen perfil, variante, formato, MIME, dimensiones, tamaño, checksum,
+versión y nombre original, pero nunca binarios, rutas internas, `storage_key`,
+discos ni credenciales. La auditoría
 se escribe en la misma transacción que la mutación; un fallo revierte la
 mutación de base de datos. La creación compensa el archivo recién escrito. El
-reemplazo guarda el contenido anterior antes de escribir y lo restaura si falla
-la escritura, la base de datos o la auditoría; si no había archivo anterior,
-elimina el nuevo. La restauración es una compensación local y puede fallar si el
-disco deja de estar disponible.
+reemplazo conserva el contenido anterior solo cuando el formato no cambia y lo
+restaura si falla la base de datos o la auditoría y la ranura mantiene la versión
+esperada; con otro formato elimina la clave nueva no publicada. La restauración
+es una compensación local y puede fallar si el disco deja de estar disponible.
 
-Las escrituras de archivos se realizan fuera del callback reintentable de
-`DB::transaction`, de modo que un reintento por concurrencia no duplica archivos.
-La eliminación de archivos devuelve un resultado: un fallo se registra sin
-exponer la clave y el borrado de una Media informa al backoffice mediante un
-aviso. `MED-01` no comprueba referencias porque todavía no existen consumidores.
+El staging se escribe fuera de la transacción para no duplicar bytes en un
+reintento. La publicación y el registro de la fila se ejecutan dentro de la
+transacción con la fila bloqueada y sin reintentos automáticos; la compensación y
+la limpieza son posteriores y best-effort. La eliminación de archivos devuelve un
+resultado: un fallo se registra sin exponer la clave y el backoffice informa con
+un aviso de limpieza pendiente. Este incremento no comprueba referencias porque
+todavía no existen consumidores.
+
+Mejora futura anotada: cuando exista un consumidor real (embeds o campos de Page),
+bloquear el borrado de una Media referenciada y mostrar en el backoffice enlaces
+a las páginas o bloques que la usan, abiertos en pestaña nueva para poder liberar
+la referencia. Hasta entonces, una referencia a una Media inexistente se resuelve
+con el placeholder del embed.
 
 ## Backoffice
 
@@ -157,8 +263,12 @@ su fallback, reemplazar el archivo y borrar la Media. El reemplazo admite otro
 formato permitido y avisa de que la URL cambia. Las pantallas de alta y edición
 reutilizan `resources/js/admin/page-edit.js`: pestañas de idioma hasta seis
 idiomas y selector con búsqueda a partir de siete, sin cargar TinyMCE porque no
-hay textareas de contenido. El borrado exige una casilla de confirmación validada también
-en el servidor. Los errores de dominio se traducen a claves estables de Base `en`
+hay textareas de contenido. La edición y el alta se organizan en paneles. La
+edición gestiona los archivos por ranura con tarjetas y acciones plegadas; las
+zonas de subida aceptan arrastrar y soltar mediante
+`resources/js/admin/media-upload.js`. El alta actual solo sube `content/default`;
+las variantes y el perfil `opengraph` se añaden desde la edición. El borrado exige
+una casilla de confirmación validada también en el servidor. Los errores de dominio se traducen a claves estables de Base `en`
 y los fallos desconocidos muestran un mensaje genérico.
 
 ## Instalación y operación
@@ -190,5 +300,13 @@ npm run build
 ```
 
 La matriz SQLite/MySQL/MariaDB y la auditoría de seguridad del incremento se
-verifican en los quality gates del proyecto. La validación automática de navegador
-no forma parte de `MED-01`.
+verifican en los quality gates del proyecto. En SQLite las pruebas de Media
+recrean el esquema en memoria, por lo que no ejercitan el orden de borrado; en
+MySQL y MariaDB migran una vez y, entre pruebas, truncan las tablas mutables,
+eliminan en orden de clave foránea el contenido de locales añadidos y borran las
+páginas y menús que quedan sin traducciones o ítems, preservando los seeds y el
+idioma `en`. La prueba del reset se omite explícitamente en SQLite y su cobertura
+real corresponde a MySQL y MariaDB. En el entorno de desarrollo usado para este
+incremento, el subconjunto de CI se ejecutó por debajo del límite del workflow;
+el margen real en GitHub Actions se valida en CI. La validación automática de
+navegador no forma parte de este incremento.

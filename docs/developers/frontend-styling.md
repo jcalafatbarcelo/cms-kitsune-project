@@ -41,3 +41,21 @@ presentaciones públicas cargan `resources/css/public.css`; no existe una entrad
 JavaScript pública mientras no haya interactividad pública. Los módulos
 administrativos viven bajo `resources/js/admin/` y se cargan solo en las vistas
 que los requieren.
+
+## Estilos globales de Media
+
+`resources/css/public.css` define estilos globales, sin clases propias de Media,
+para las imágenes de contenido:
+
+- El contenedor padre decide el ancho y, cuando corresponda, el alto disponible.
+- `picture` ocupa ese espacio y la imagen lo cubre con `object-fit: cover` sin
+  deformarse ni generar scroll interno.
+- `figure` sin `figcaption` no recibe estilos de composición; las reglas de
+  leyenda se limitan a `figure:has(> figcaption)` con un grid
+  `minmax(0, 1fr) auto`.
+- `figcaption` usa tipografía y color de apoyo con contraste WCAG AA.
+- La base de navegadores es Chrome/Edge 105+, Safari/iOS 15.4+ y Firefox 121+;
+  la degradación sin `:has()` es aceptable y no oculta la imagen.
+
+El parcial público se documenta en
+[Media](media.md) y [CMS Templates](cms-templates.md).

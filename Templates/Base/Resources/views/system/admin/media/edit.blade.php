@@ -4,37 +4,107 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $text('admin.media.edit') }}</title>
-    @vite(['resources/css/admin.css', 'resources/js/admin/page-edit.js'])
+    @vite(['resources/css/admin.css', 'resources/js/admin/page-edit.js', 'resources/js/admin/media-upload.js'])
 </head>
 <body>
 @include('cms-template-base::system.admin._navbar')
 <main class="c-adminshell">
+    <p><a href="{{ route('admin.media.index') }}">← {{ $text('admin.media.title') }}</a></p>
     <h1>{{ $text('admin.media.edit') }}</h1>
     @include('cms-template-base::system.admin._alerts')
     @if($urlWarning !== null)
         <p class="c-adminalert c--warning" role="alert">{{ $urlWarning }}</p>
     @endif
 
-    @php($file = $media->files->first())
-    @if($file !== null)
-        <section class="c-adminsection">
-            <h2>{{ $text('admin.media.current-file') }}</h2>
-            <div class="c-adminmedia">
-                @if($url !== null)
-                    <img class="c-adminmedia__preview" src="{{ $url }}" alt="{{ $media->localized($defaultLocale, $defaultLocale)['alt'] }}">
-                @endif
-                <p>{{ $file->original_name }} · {{ strtoupper($file->format) }} · {{ $file->width }}×{{ $file->height }} · {{ $file->humanSize() }}</p>
+    <section class="c-adminpanel">
+        <header class="c-adminpanel__header">
+            <h2>{{ $text('admin.media.files') }}</h2>
+            <p class="c-adminpanel__help">{{ $text('admin.media.replace-help') }}</p>
+        </header>
+        <ul class="c-adminfilelist">
+            @foreach($media->files as $file)
+                <li class="c-adminfilelist__item">
+                    <div class="c-adminfilelist__thumb">
+                        @isset($urls[$file->id])
+                            <img src="{{ $urls[$file->id] }}" alt="" width="56" height="56" loading="lazy">
+                        @endisset
+                    </div>
+                    <div class="c-adminfilelist__identity">
+                        <span class="c-adminfilelist__name">{{ $file->original_name }}</span>
+                        <span class="c-adminfilelist__slot">
+                            {{ $text('admin.media.'.$file->profile) }} · {{ $file->variant_key }}@if($file->variant_key !== 'default') · {{ $file->width }} px @endif
+                        </span>
+                    </div>
+                    <p class="c-adminfilelist__meta">
+                        <span>{{ strtoupper($file->format) }}</span>
+                        <span>{{ $file->width }}×{{ $file->height }}</span>
+                        <span>{{ $file->humanSize() }}</span>
+                    </p>
+                    <div class="c-adminfilelist__actions">
+                        <details class="c-admindisclosure">
+                            <summary aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace-action') }}</summary>
+                            <form class="c-adminform" method="POST" action="{{ route('admin.media.files.replace', [$media->id, $file->id]) }}" enctype="multipart/form-data">
+                                @csrf
+                                <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
+                                    <label class="c-adminbutton c--secondary" for="replace-file-{{ $file->id }}">{{ $text('admin.media.choose-file') }}</label>
+                                    <input class="c-admindropzone__input" id="replace-file-{{ $file->id }}" name="file" type="file" required data-media-file-input>
+                                    <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
+                                    <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                                    <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
+                                </div>
+                                <button class="c-adminbutton" type="submit" aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace') }}</button>
+                            </form>
+                        </details>
+                        @unless($file->profile === 'content' && $file->variant_key === 'default')
+                            <details class="c-admindisclosure">
+                                <summary aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.remove-action') }}</summary>
+                                <form class="c-adminform" method="POST" action="{{ route('admin.media.files.delete', [$media->id, $file->id]) }}">
+                                    @csrf
+                                    <label><input type="checkbox" name="confirm_delete" value="1" required> {{ $text('admin.media.remove-file') }}: {{ $file->original_name }}</label>
+                                    <button class="c-adminbutton c--danger" type="submit" aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.remove-file') }}</button>
+                                </form>
+                            </details>
+                        @endunless
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+
+    <section class="c-adminpanel">
+        <header class="c-adminpanel__header">
+            <h2>{{ $text('admin.media.add-file') }}</h2>
+            <p class="c-adminpanel__help">{{ $text('admin.media.add-file-help') }}</p>
+        </header>
+        <form class="c-adminform" method="POST" action="{{ route('admin.media.files.add', $media->id) }}" enctype="multipart/form-data">
+            @csrf
+            <label>{{ $text('admin.media.profile') }}
+                <select name="profile">
+                    @foreach(['content', 'opengraph'] as $profile)
+                        <option value="{{ $profile }}">{{ $text('admin.media.'.$profile) }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
+                <label class="c-adminbutton c--secondary" for="add-file-{{ $media->id }}">{{ $text('admin.media.choose-file') }}</label>
+                <input class="c-admindropzone__input" id="add-file-{{ $media->id }}" name="file" type="file" required data-media-file-input>
+                <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
+                <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
             </div>
-        </section>
-    @endif
+            <button class="c-adminbutton" type="submit">{{ $text('admin.media.add-file') }}</button>
+        </form>
+    </section>
 
     @php($activeLocale = old('locale', $defaultLocale))
     @if(! $languages->contains('locale', $activeLocale))
         @php($activeLocale = $languages->first()?->locale)
     @endif
 
-    <section class="c-adminsection c-admintranslations js-page-edit" data-page-edit data-active-locale="{{ $activeLocale }}">
-        <h2>{{ $text('admin.media.language') }}</h2>
+    <section class="c-adminpanel c-admintranslations js-page-edit" data-page-edit data-active-locale="{{ $activeLocale }}">
+        <header class="c-adminpanel__header">
+            <h2>{{ $text('admin.media.language') }}</h2>
+        </header>
         @if($languages->count() <= 6)
             <div class="c-admintabs" role="tablist" aria-label="{{ $text('admin.media.language') }}">
                 @foreach($languages as $language)
@@ -103,27 +173,19 @@
         </form>
     </section>
 
-    <section class="c-adminsection">
-        <h2>{{ $text('admin.media.replace') }}</h2>
-        <form class="c-adminform" method="POST" action="{{ route('admin.media.replace', $media->id) }}" enctype="multipart/form-data">
-            @csrf
-            <label for="replacement">{{ $text('admin.media.replace') }}</label>
-            <input id="replacement" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required>
-            <p class="c-adminform__help">{{ $text('admin.media.replace-help') }}</p>
-            <button class="c-adminbutton" type="submit">{{ $text('admin.media.replace') }}</button>
-        </form>
-    </section>
-
-    <section class="c-adminsection">
-        <h2>{{ $text('admin.media.delete') }}</h2>
-        <p class="c-adminform__help">{{ $text('admin.media.delete-confirm') }}</p>
-        <div class="c-adminactions">
-            <form method="POST" action="{{ route('admin.media.delete', $media->id) }}">
+    <section class="c-adminpanel c--danger">
+        <header class="c-adminpanel__header">
+            <h2>{{ $text('admin.media.delete') }}</h2>
+            <p class="c-adminpanel__help">{{ $text('admin.media.delete-confirm') }}</p>
+        </header>
+        <details class="c-admindisclosure">
+            <summary>{{ $text('admin.media.delete') }}</summary>
+            <form class="c-adminform" method="POST" action="{{ route('admin.media.delete', $media->id) }}">
                 @csrf
                 <label for="confirm-delete"><input id="confirm-delete" name="confirm_delete" type="checkbox" value="1" required> {{ $text('admin.media.delete-confirm-checkbox') }}</label>
                 <button class="c-adminbutton c--danger" type="submit">{{ $text('admin.media.delete') }}</button>
             </form>
-        </div>
+        </details>
     </section>
 </main>
 </body>

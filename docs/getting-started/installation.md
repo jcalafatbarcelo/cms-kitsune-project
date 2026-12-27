@@ -16,11 +16,15 @@ y las ramas Innovation o rolling quedan fuera del contrato definido por el
 
 PHP debe disponer de `fileinfo` para validar el MIME real de los archivos de
 Media y de `pdo_sqlite` para SQLite o `pdo_mysql` para MySQL y MariaDB.
-Comprobar `fileinfo` antes de desplegar:
+Comprobar `fileinfo` antes de desplegar. Este comando comprueba solo la CLI:
 
 ```shell
 php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"
 ```
+
+Compruebe también `extension_loaded('fileinfo')` en el SAPI web que ejecuta el
+backoffice, mediante un diagnóstico restringido del servidor. PHP-FPM y el
+módulo PHP del servidor web pueden cargar un `php.ini` diferente al de la CLI.
 
 ## Instalación de desarrollo
 
