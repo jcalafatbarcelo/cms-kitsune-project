@@ -45,11 +45,12 @@
                             <summary aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace-action') }}</summary>
                             <form class="c-adminform" method="POST" action="{{ route('admin.media.files.replace', [$media->id, $file->id]) }}" enctype="multipart/form-data">
                                 @csrf
-                                <div class="c-admindropzone" data-media-dropzone>
+                                <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
                                     <label class="c-adminbutton c--secondary" for="replace-file-{{ $file->id }}">{{ $text('admin.media.choose-file') }}</label>
                                     <input class="c-admindropzone__input" id="replace-file-{{ $file->id }}" name="file" type="file" required data-media-file-input>
                                     <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
                                     <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                                    <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
                                 </div>
                                 <button class="c-adminbutton" type="submit" aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace') }}</button>
                             </form>
@@ -84,11 +85,12 @@
                     @endforeach
                 </select>
             </label>
-            <div class="c-admindropzone" data-media-dropzone>
+            <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
                 <label class="c-adminbutton c--secondary" for="add-file-{{ $media->id }}">{{ $text('admin.media.choose-file') }}</label>
                 <input class="c-admindropzone__input" id="add-file-{{ $media->id }}" name="file" type="file" required data-media-file-input>
                 <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
                 <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
             </div>
             <button class="c-adminbutton" type="submit">{{ $text('admin.media.add-file') }}</button>
         </form>

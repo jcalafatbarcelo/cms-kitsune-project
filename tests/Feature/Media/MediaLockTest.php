@@ -116,15 +116,24 @@ test('a lost lease during replacement aborts without touching the slot', functio
     $file = $media->files()->sole();
     $original = Storage::disk('media')->get($file->storage_key);
     $mediaId = $media->id;
-    Event::listen(TransactionBeginning::class, function () use ($mediaId) {
+    $competing = null;
+    Event::listen(TransactionBeginning::class, function () use ($mediaId, &$competing) {
+        if ($competing !== null) {
+            return;
+        }
         $this->travel(61)->seconds();
-        expect(Cache::lock('media:mutate:'.$mediaId, 60)->get())->toBeTrue();
+        $competing = Cache::lock('media:mutate:'.$mediaId, 60);
+        expect($competing->get())->toBeTrue();
     });
-    expect(fn () => app(MediaManager::class)->replace($mediaId, MediaFixtures::pngUpload('new.png', 4, 4)))
-        ->toThrow(MediaOperationException::class, 'lease-lost');
-    expect($file->fresh()->version)->toBe(1)
-        ->and(Storage::disk('media')->get($file->storage_key))->toBe($original)
-        ->and(Storage::disk('media')->allFiles())->toBe([$file->storage_key]);
+    try {
+        expect(fn () => app(MediaManager::class)->replace($mediaId, MediaFixtures::pngUpload('new.png', 4, 4)))
+            ->toThrow(MediaOperationException::class, 'lease-lost');
+        expect($file->fresh()->version)->toBe(1)
+            ->and(Storage::disk('media')->get($file->storage_key))->toBe($original)
+            ->and(Storage::disk('media')->allFiles())->toBe([$file->storage_key]);
+    } finally {
+        $competing?->release();
+    }
 });
 
 test('a lost lease after commit keeps the confirmed replacement and skips cleanup', function () {
@@ -133,23 +142,29 @@ test('a lost lease after commit keeps the confirmed replacement and skips cleanu
     $original = $media->files()->sole();
     $mediaId = $media->id;
     $stolen = false;
-    Event::listen(TransactionCommitted::class, function () use ($mediaId, &$stolen) {
+    $competing = null;
+    Event::listen(TransactionCommitted::class, function () use ($mediaId, &$stolen, &$competing) {
         if ($stolen) {
             return;
         }
         $stolen = true;
         $this->travel(61)->seconds();
-        expect(Cache::lock('media:mutate:'.$mediaId, 60)->get())->toBeTrue();
+        $competing = Cache::lock('media:mutate:'.$mediaId, 60);
+        expect($competing->get())->toBeTrue();
     });
     Log::spy();
 
-    $file = $manager->replace($mediaId, MediaFixtures::jpegUpload());
+    try {
+        $file = $manager->replace($mediaId, MediaFixtures::jpegUpload());
 
-    expect($file->format)->toBe('jpg')->and($file->version)->toBe(2)
-        ->and($manager->cleanupPending())->toBeTrue()
-        ->and(Storage::disk('media')->exists($file->storage_key))->toBeTrue()
-        ->and(Storage::disk('media')->exists($original->storage_key))->toBeTrue();
-    Log::shouldHaveReceived('warning')->with('Media post-commit cleanup pending.')->once();
+        expect($file->format)->toBe('jpg')->and($file->version)->toBe(2)
+            ->and($manager->cleanupPending())->toBeTrue()
+            ->and(Storage::disk('media')->exists($file->storage_key))->toBeTrue()
+            ->and(Storage::disk('media')->exists($original->storage_key))->toBeTrue();
+        Log::shouldHaveReceived('warning')->with('Media post-commit cleanup pending.')->once();
+    } finally {
+        $competing?->release();
+    }
 });
 
 test('a lost lease after a committed deletion leaves the files and reports pending cleanup', function () {
@@ -157,16 +172,25 @@ test('a lost lease after a committed deletion leaves the files and reports pendi
     $media = $manager->create(MediaFixtures::pngUpload(), true, []);
     $file = $media->files()->sole();
     $mediaId = $media->id;
-    Event::listen(TransactionCommitted::class, function () use ($mediaId) {
+    $competing = null;
+    Event::listen(TransactionCommitted::class, function () use ($mediaId, &$competing) {
+        if ($competing !== null) {
+            return;
+        }
         $this->travel(61)->seconds();
-        Cache::lock('media:mutate:'.$mediaId, 60)->get();
+        $competing = Cache::lock('media:mutate:'.$mediaId, 60);
+        $competing->get();
     });
     Log::spy();
 
-    expect($manager->delete($mediaId))->toBeFalse()
-        ->and($manager->cleanupPending())->toBeTrue()
-        ->and(Storage::disk('media')->exists($file->storage_key))->toBeTrue();
-    Log::shouldHaveReceived('warning')->with('Media post-commit cleanup pending.')->once();
+    try {
+        expect($manager->delete($mediaId))->toBeFalse()
+            ->and($manager->cleanupPending())->toBeTrue()
+            ->and(Storage::disk('media')->exists($file->storage_key))->toBeTrue();
+        Log::shouldHaveReceived('warning')->with('Media post-commit cleanup pending.')->once();
+    } finally {
+        $competing?->release();
+    }
 });
 
 test('a failure in replacement compensation keeps the original error and reports pending cleanup', function () {
@@ -191,15 +215,21 @@ test('a failure in replacement compensation keeps the original error and reports
 
 test('a configured lease of one second behaves as two', function () {
     config(['media.locks.ttl' => 1]);
+    $competing = null;
 
-    MediaLock::run(42, function (MediaLock $lease) {
-        $this->travel(1)->seconds();
-        $lease->renew();
-        $this->travel(1)->seconds();
-        expect(Cache::lock('media:mutate:42', 1)->get())->toBeFalse();
-        $this->travel(2)->seconds();
-        expect(Cache::lock('media:mutate:42', 1)->get())->toBeTrue();
-    });
+    try {
+        MediaLock::run(42, function (MediaLock $lease) use (&$competing) {
+            $this->travel(1)->seconds();
+            $lease->renew();
+            $this->travel(1)->seconds();
+            expect(Cache::lock('media:mutate:42', 1)->get())->toBeFalse();
+            $this->travel(2)->seconds();
+            $competing = Cache::lock('media:mutate:42', 1);
+            expect($competing->get())->toBeTrue();
+        });
+    } finally {
+        $competing?->release();
+    }
 });
 
 test('a store failure renewing after commit keeps the mutation and skips cleanup', function () {

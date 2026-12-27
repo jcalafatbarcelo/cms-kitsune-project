@@ -426,6 +426,16 @@ a:hover { color: var(--admin-accent-strong); }
     min-height: 1.25rem;
 }
 
+.c-admindropzone__error {
+    color: var(--admin-danger);
+    font-size: .875rem;
+    margin: 0;
+}
+
+.c-admindropzone__error:empty {
+    display: none;
+}
+
 .c-adminfilelist,
 .c-adminfilelist * {
     --c-adminfilelist-thumb: 3.5rem;

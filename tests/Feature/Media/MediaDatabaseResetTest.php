@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
@@ -24,6 +25,10 @@ test('the media database reset removes added locale content without violating fo
     $englishTranslationsBefore = DB::table('page_translations')->count();
 
     $spanish = MediaFixtures::installLanguage('es_ES');
+    DB::table('language_settings')->where('id', 1)->update([
+        'frontend_default_language_id' => $spanish->id,
+        'backoffice_default_language_id' => $spanish->id,
+    ]);
     $now = now();
 
     $pageId = DB::table('pages')->insertGetId([
@@ -116,4 +121,54 @@ test('the media database reset removes added locale content without violating fo
         ->and((array) DB::table('language_settings')->where('id', 1)->first())->toBe($settingsBefore)
         ->and(DB::table('pages')->where('name_key', 'spanish-page')->count())->toBe(0)
         ->and(DB::table('menus')->where('identifier', 'spanish-menu')->count())->toBe(0);
+});
+
+test('the media database reset seeds English and continues cleanup when it is missing', function () {
+    if (DB::getDriverName() === 'sqlite') {
+        $this->markTestSkipped('The locale cleanup path only runs on MySQL and MariaDB.');
+    }
+
+    try {
+        DB::table('page_translation_contents')->delete();
+        DB::table('page_translations')->delete();
+        DB::table('menu_item_homes')->delete();
+        DB::table('menu_items')->delete();
+        DB::table('media_translations')->delete();
+        DB::table('language_settings')->delete();
+        DB::table('languages')->delete();
+
+        $now = now();
+        DB::table('languages')->insert([
+            'locale' => 'es_ES',
+            'url_prefix' => 'es-es',
+            'name' => 'Spanish',
+            'native_name' => 'Español',
+            'text_direction' => 'ltr',
+            'is_active' => true,
+            'installed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('cache')->insert([
+            'key' => 'stale',
+            'value' => 'x',
+            'expiration' => $now->getTimestamp() + 3600,
+        ]);
+
+        MediaDatabase::reset();
+
+        $englishId = (int) DB::table('languages')->where('locale', 'en')->value('id');
+        $settings = (array) DB::table('language_settings')->where('id', 1)->first();
+
+        expect(DB::table('languages')->pluck('locale')->all())->toBe(['en'])
+            ->and($englishId)->toBeGreaterThan(0)
+            ->and((int) $settings['base_language_id'])->toBe($englishId)
+            ->and((int) $settings['frontend_default_language_id'])->toBe($englishId)
+            ->and((int) $settings['backoffice_default_language_id'])->toBe($englishId)
+            ->and(DB::table('cache')->count())->toBe(0);
+    } finally {
+        // The scenario removes seeded English content; rebuild the database so
+        // later tests keep the original seeds.
+        Artisan::call('migrate:fresh', ['--force' => true]);
+    }
 });

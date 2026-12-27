@@ -27,11 +27,12 @@
                 <h2>{{ $text('admin.media.file') }}</h2>
                 <p class="c-adminpanel__help">{{ $text('admin.media.upload-help') }}</p>
             </header>
-            <div class="c-admindropzone" data-media-dropzone>
+            <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
                 <label class="c-adminbutton c--secondary" for="create-file">{{ $text('admin.media.choose-file') }}</label>
                 <input class="c-admindropzone__input" id="create-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required data-media-file-input>
                 <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
                 <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
             </div>
             <input type="hidden" name="decorative" value="0">
             <label for="decorative"><input id="decorative" name="decorative" type="checkbox" value="1" @checked(old('decorative'))> {{ $text('admin.media.decorative') }}</label>

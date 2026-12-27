@@ -246,6 +246,12 @@ resultado: un fallo se registra sin exponer la clave y el backoffice informa con
 un aviso de limpieza pendiente. Este incremento no comprueba referencias porque
 todavía no existen consumidores.
 
+Mejora futura anotada: cuando exista un consumidor real (embeds o campos de Page),
+bloquear el borrado de una Media referenciada y mostrar en el backoffice enlaces
+a las páginas o bloques que la usan, abiertos en pestaña nueva para poder liberar
+la referencia. Hasta entonces, una referencia a una Media inexistente se resuelve
+con el placeholder del embed.
+
 ## Backoffice
 
 Las pantallas usan `system.admin.media`, `system.admin.media.new` y
@@ -257,9 +263,12 @@ su fallback, reemplazar el archivo y borrar la Media. El reemplazo admite otro
 formato permitido y avisa de que la URL cambia. Las pantallas de alta y edición
 reutilizan `resources/js/admin/page-edit.js`: pestañas de idioma hasta seis
 idiomas y selector con búsqueda a partir de siete, sin cargar TinyMCE porque no
-hay textareas de contenido. La edición gestiona los archivos por ranura desde la
-tabla descrita en la guía de administración. El borrado exige una casilla de confirmación validada también
-en el servidor. Los errores de dominio se traducen a claves estables de Base `en`
+hay textareas de contenido. La edición y el alta se organizan en paneles. La
+edición gestiona los archivos por ranura con tarjetas y acciones plegadas; las
+zonas de subida aceptan arrastrar y soltar mediante
+`resources/js/admin/media-upload.js`. El alta actual solo sube `content/default`;
+las variantes y el perfil `opengraph` se añaden desde la edición. El borrado exige
+una casilla de confirmación validada también en el servidor. Los errores de dominio se traducen a claves estables de Base `en`
 y los fallos desconocidos muestran un mensaje genérico.
 
 ## Instalación y operación

@@ -126,6 +126,7 @@
     "base::admin.media.effective-title": "Effective title",
     "base::admin.media.fallback-from": "From the default language",
     "base::admin.media.errors.invalid-file": "This file type is not allowed. Upload a JPEG, PNG, WebP or GIF image.",
+    "base::admin.media.errors.multiple-files": "Drop one image at a time.",
     "base::admin.media.errors.nested-transaction": "File changes cannot run inside another transaction.",
     "base::admin.media.errors.lease-lost": "The media lock expired. Reload the page before trying again.",
     "base::admin.media.files": "Files",

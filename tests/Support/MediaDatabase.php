@@ -40,9 +40,10 @@ final class MediaDatabase
 
         if ($englishId === null) {
             DB::table('language_settings')->delete();
-            self::seedDefaultLanguage();
-
-            return;
+            $englishId = self::seedDefaultLanguage();
+        } else {
+            $englishId = (int) $englishId;
+            self::resetLanguageSettings($englishId);
         }
 
         DB::table('administration_access')->update(['super_admin_user_id' => null]);
@@ -163,7 +164,31 @@ final class MediaDatabase
         } while ($remaining !== []);
     }
 
-    private static function seedDefaultLanguage(): void
+    /**
+     * Keep language settings valid when a test pointed defaults at an added
+     * locale that the reset is about to delete.
+     */
+    private static function resetLanguageSettings(int $englishId): void
+    {
+        $settings = DB::table('language_settings')->where('id', 1)->first();
+
+        if ($settings === null) {
+            return;
+        }
+
+        $update = [];
+        foreach (['base_language_id', 'frontend_default_language_id', 'backoffice_default_language_id'] as $column) {
+            if ((int) $settings->{$column} !== $englishId) {
+                $update[$column] = $englishId;
+            }
+        }
+
+        if ($update !== []) {
+            DB::table('language_settings')->where('id', 1)->update($update);
+        }
+    }
+
+    private static function seedDefaultLanguage(): int
     {
         $now = now();
         $languageId = DB::table('languages')->insertGetId([
@@ -186,5 +211,7 @@ final class MediaDatabase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        return (int) $languageId;
     }
 }
