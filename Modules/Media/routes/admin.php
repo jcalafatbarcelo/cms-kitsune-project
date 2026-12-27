@@ -15,4 +15,6 @@ Route::middleware(['web', RequireSuperAdmin::class])->prefix('admin/media')->nam
     Route::post('{media}/files', [MediaController::class, 'addFile'])->whereNumber('media')->name('files.add');
     Route::post('{media}/files/{fileId}/replace', [MediaController::class, 'replace'])->whereNumber(['media', 'fileId'])->name('files.replace');
     Route::post('{media}/files/{fileId}/delete', [MediaController::class, 'deleteFile'])->whereNumber(['media', 'fileId'])->name('files.delete');
+    Route::post('{media}/sources/{source}/update', [MediaController::class, 'updateSource'])->whereNumber(['media', 'source'])->name('sources.update');
+    Route::post('{media}/sources/{source}/delete', [MediaController::class, 'deleteSource'])->whereNumber(['media', 'source'])->name('sources.delete');
 });

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Enums\MediaFormat;
 use Modules\Media\Enums\MediaProfile;
-use Modules\Media\Enums\MediaVariant;
+use Modules\Media\Enums\MediaSourceKey;
 use Modules\Media\Support\StoredMediaFile;
 use RuntimeException;
 use Throwable;
@@ -24,14 +24,14 @@ class MediaStorage
         UploadedFile $file,
         string $publicId,
         MediaProfile $profile,
-        MediaVariant $variant,
+        MediaSourceKey $sourceKey,
         MediaFormat $format,
         bool $replace = false,
         ?string $diskName = null,
         ?string $key = null,
     ): StoredMediaFile {
         $diskName ??= $this->diskName();
-        $key ??= $this->key($publicId, $profile, $variant, $format);
+        $key ??= $this->key($publicId, $profile, $sourceKey, $format);
         $path = $file->getRealPath();
         $stream = $path === false ? false : fopen($path, 'rb');
 
@@ -66,9 +66,9 @@ class MediaStorage
         return new StoredMediaFile($diskName, $key);
     }
 
-    public function key(string $publicId, MediaProfile $profile, MediaVariant|string $variant, MediaFormat $format): string
+    public function key(string $publicId, MediaProfile $profile, MediaSourceKey $sourceKey, MediaFormat $format): string
     {
-        return sprintf('%s/%s/%s.%s', $publicId, $profile->value, $variant instanceof MediaVariant ? $variant->value : $variant, $format->value);
+        return sprintf('%s/%s/%s.%s', $publicId, $profile->value, $sourceKey->value, $format->value);
     }
 
     public function publish(StoredMediaFile $staged, string $key): void
@@ -76,6 +76,53 @@ class MediaStorage
         if (! $this->disk($staged->disk)->move($staged->key, $key)) {
             throw new RuntimeException('The staged file could not be published.');
         }
+    }
+
+    public function copy(string $diskName, string $fromKey, string $toKey): bool
+    {
+        try {
+            $copied = $this->disk($diskName)->copy($fromKey, $toKey);
+        } catch (Throwable) {
+            $this->discardFailedCopy($diskName, $toKey);
+            Log::warning('Media storage copy failed.', ['disk' => $diskName]);
+
+            return false;
+        }
+
+        if (! $copied) {
+            $this->discardFailedCopy($diskName, $toKey);
+            Log::warning('Media storage copy failed.', ['disk' => $diskName]);
+        }
+
+        return (bool) $copied;
+    }
+
+    private function discardFailedCopy(string $diskName, string $key): void
+    {
+        try {
+            if (! $this->disk($diskName)->delete($key)) {
+                Log::warning('Media storage copy cleanup failed.', ['disk' => $diskName]);
+            }
+        } catch (Throwable) {
+            Log::warning('Media storage copy cleanup failed.', ['disk' => $diskName]);
+        }
+    }
+
+    public function move(string $diskName, string $fromKey, string $toKey): bool
+    {
+        try {
+            $moved = $this->disk($diskName)->move($fromKey, $toKey);
+        } catch (Throwable) {
+            Log::warning('Media storage move failed.', ['disk' => $diskName]);
+
+            return false;
+        }
+
+        if (! $moved) {
+            Log::warning('Media storage move failed.', ['disk' => $diskName]);
+        }
+
+        return (bool) $moved;
     }
 
     public function get(string $diskName, string $key): ?string

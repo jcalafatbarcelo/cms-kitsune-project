@@ -1,6 +1,7 @@
 # SPEC: Perfiles, variantes manuales y endurecimiento de Media
 
 - **Estado:** Completada
+- **Sustituida parcialmente por:** `docs/specs/SPEC-media-create-variants.md`
 - **Perfil:** feature
 - **Origen de la planificación:** Paso 10 del roadmap de contenido, decisiones de `SPEC-media-foundation` y revisión CodeRabbit de `MED-01` del 30 de noviembre de 2026.
 - **Spec relacionada:** `docs/specs/SPEC-media-foundation.md`, `docs/specs/SPEC-pages-backoffice.md`, `docs/specs/SPEC-admin-audit-foundation.md`

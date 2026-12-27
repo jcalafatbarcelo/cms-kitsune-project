@@ -100,6 +100,12 @@ MEDIA_DISK=media
 - Mantener configurados los discos anteriores mientras existan archivos
   antiguos. Retirar un disco en uso impide generar sus URLs y puede dejar
   huérfanos.
+- **Migración destructiva de Media:** tras ejecutar en un despliegue existente la
+  migración que reinicia el esquema de Media hay que eliminar obligatoriamente los
+  archivos antiguos de todos los discos de Media configurados (incluidos los
+  discos anteriores de `MEDIA_DISK`), no solo de `storage/app/public/media`: sin
+  filas que los referencien pueden seguir siendo públicamente accesibles. En
+  local se limpia `storage/app/public/media`.
 - Si el borrado de un archivo falla, la aplicación lo registra sin exponer la
   clave y el backoffice muestra un aviso; el operador debe revisar el disco y
   limpiar el archivo manualmente.
@@ -114,17 +120,27 @@ MEDIA_DISK=media
   limita la espera de adquisición (5 s por defecto). La validación multi-proceso
   corresponde al despliegue.
 
-El límite por archivo es 3 MiB. Configurar en PHP:
+Los límites por defecto son 3 MiB por archivo (`file_bytes`), 10 archivos
+(`files`) y 10 MiB por Media (`total_bytes`); son configurables mediante
+`config('media.limits')`. El alta de Media puede enviar el archivo original y los
+bloques de fuente de art direction (`sources[]`) en una sola petición hasta el
+total de archivos y bytes configurado, por lo que PHP y el proxy deben
+dimensionarse para la configuración activa, no solo para los valores por defecto:
+`upload_max_filesize >= file_bytes` activo; `post_max_size` y, si hay proxy,
+`client_max_body_size` (Nginx) o equivalente >= `total_bytes` activo más el margen
+multipart y de campos del formulario; y `max_file_uploads >= files + 1`
+(recomendado 20) para que PHP entregue a Media cualquier exceso sobre `files` y la
+validación lo rechace en lugar de truncarlo silenciosamente. Con los valores por
+defecto, el ejemplo es:
 
 ```ini
 upload_max_filesize = 3M
-post_max_size = 4M
+post_max_size = 12M
+max_file_uploads = 20
 ```
 
-`post_max_size` debe superar el tamaño máximo del archivo para cubrir el resto
-del formulario. Si hay un proxy o balanceador delante, su
-`client_max_body_size` (Nginx) o equivalente debe ser igual o superior; de lo
-contrario el proxy rechaza la subida antes de que llegue al CMS. Véase
+Si cambia `config('media.limits')`, ajuste estos valores en consecuencia; no se
+debe fijar 12M como universal. Véase
 [Media](../developers/media.md) para el contrato completo de almacenamiento y
 entrega.
 
@@ -182,8 +198,16 @@ Consultar [Instalación](../getting-started/installation.md) y
 ## Comprobaciones
 
 - `php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"` devuelve `0`.
-- `upload_max_filesize >= 3M`, `post_max_size` suficiente y, si hay proxy,
-  `client_max_body_size` equivalente o superior.
+- `upload_max_filesize >= file_bytes` activo, `post_max_size` activo más margen
+  multipart >= `total_bytes` activo, `max_file_uploads >= files + 1`
+  (recomendado 20) y, si hay proxy, `client_max_body_size` equivalente o superior
+  al `total_bytes` activo más margen multipart; estos mínimos son obligatorios
+  para el alta de Media con fuentes de art direction. Con los valores por defecto
+  (3 MiB por archivo, 10 archivos y 10 MiB por Media) equivalen a
+  `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 11`
+  (recomendado 20) y `client_max_body_size >= 12m`. Si cambia
+  `config('media.limits')` (`file_bytes`, `files`, `total_bytes`), dimensione PHP
+  y proxy para la configuración activa.
 - `storage/app/public/media/{publicId}/...` es accesible a través de
   `/storage/media/{publicId}/...` con `storage:link`; un archivo inexistente
   responde `404`.

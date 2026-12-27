@@ -17,13 +17,31 @@ class TemplateManifestValidator
     ];
 
     private const MEDIA_METADATA_UI_KEYS = [
+        'admin.media.title', 'admin.media.create', 'admin.media.upload', 'admin.media.upload-help', 'admin.media.empty',
+        'admin.media.file', 'admin.media.original-file', 'admin.media.sources', 'admin.media.sources-help',
+        'admin.media.add-variant', 'admin.media.remove-variant', 'admin.media.breakpoint', 'admin.media.priority',
+        'admin.media.source-none', 'admin.media.original', 'admin.media.source-key',
+        'admin.media.existing-source', 'admin.media.update-source', 'admin.media.update-source-action',
+        'admin.media.delete-source', 'admin.media.delete-source-confirm', 'admin.media.delete-source-confirm-checkbox',
+        'admin.media.source-delete-confirm-required', 'admin.media.source-updated', 'admin.media.source-updated-with-warning', 'admin.media.source-deleted',
+        'admin.media.source-deleted-with-warning',
         'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help',
-        'admin.media.errors.invalid-file', 'admin.media.errors.too-large', 'admin.media.errors.dimensions',
-        'admin.media.errors.lease-lost', 'admin.media.errors.stale-file', 'admin.media.errors.nested-transaction',
-        'admin.media.files', 'admin.media.profile', 'admin.media.variant', 'admin.media.content', 'admin.media.opengraph',
-        'admin.media.add-file', 'admin.media.add-file-help', 'admin.media.choose-file', 'admin.media.dropzone-help', 'admin.media.remove-file', 'admin.media.replace-action', 'admin.media.remove-action', 'admin.media.errors.slot-occupied', 'admin.media.errors.default-required', 'admin.media.errors.multiple-files',
-        'admin.media.file-deleted', 'admin.media.file-deleted-with-warning', 'admin.media.replaced-with-warning',
-        'admin.media.errors.alt-required', 'admin.media.errors.alt-must-be-empty', 'admin.media.errors.url-unavailable', 'admin.media.errors.generic',
+        'admin.media.format', 'admin.media.dimensions', 'admin.media.size', 'admin.media.edit', 'admin.media.delete',
+        'admin.media.created', 'admin.media.updated', 'admin.media.replaced', 'admin.media.deleted', 'admin.media.save',
+        'admin.media.replace', 'admin.media.replace-action', 'admin.media.replace-help', 'admin.media.current-file',
+        'admin.media.delete-confirm', 'admin.media.delete-confirm-checkbox', 'admin.media.delete-confirm-required',
+        'admin.media.deleted-with-warning', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language',
+        'admin.media.preview', 'admin.media.effective-alt', 'admin.media.effective-title', 'admin.media.fallback-from',
+        'admin.media.errors.invalid-file', 'admin.media.errors.invalid-sources', 'admin.media.errors.invalid-breakpoint',
+        'admin.media.errors.source-occupied', 'admin.media.errors.invalid-profile', 'admin.media.errors.too-large',
+        'admin.media.errors.limit-exceeded', 'admin.media.errors.dimensions', 'admin.media.errors.lease-lost', 'admin.media.errors.stale-file',
+        'admin.media.errors.nested-transaction', 'admin.media.files', 'admin.media.profile', 'admin.media.variant',
+        'admin.media.content', 'admin.media.opengraph', 'admin.media.add-file', 'admin.media.add-file-help',
+        'admin.media.choose-file', 'admin.media.dropzone-help', 'admin.media.remove-file', 'admin.media.replace-action',
+        'admin.media.remove-action', 'admin.media.errors.slot-occupied', 'admin.media.errors.default-required',
+        'admin.media.errors.multiple-files', 'admin.media.file-deleted', 'admin.media.file-deleted-with-warning',
+        'admin.media.replaced-with-warning', 'admin.media.errors.alt-required', 'admin.media.errors.alt-must-be-empty',
+        'admin.media.errors.url-unavailable', 'admin.media.errors.generic',
     ];
 
     private const REQUIRED_BASE_UI_KEYS = [
@@ -43,7 +61,7 @@ class TemplateManifestValidator
         'system.admin.menus.new' => ['admin.menus.new', 'admin.menus.create', 'admin.menus.identifier'],
         'system.admin.menus.show' => ['admin.menus.detail', 'admin.menus.items', 'admin.menus.add-item', 'admin.menus.remove-home', 'admin.menus.mark-home', 'admin.menus.home-badge', 'admin.menus.page', 'admin.menus.label', 'admin.menus.position', 'admin.menus.position-first', 'admin.menus.position-after', 'admin.menus.position-last', 'admin.menus.position-last-after', 'admin.pages.language', 'admin.pages.actions', 'admin.pages.save', 'admin.pages.move', 'admin.pages.delete', 'admin.pages.parent', 'admin.pages.root', 'admin.pages.unpublished-badge'],
         'system.admin.media' => ['admin.media.create', 'admin.media.empty', 'admin.media.file', 'admin.media.format', 'admin.media.dimensions', 'admin.media.size', 'admin.media.edit', 'admin.media.created', 'admin.media.updated', 'admin.media.replaced', 'admin.media.deleted', 'admin.media.deleted-with-warning', 'admin.pages.actions'],
-        'system.admin.media.new' => ['admin.media.create', 'admin.media.upload', 'admin.media.upload-help', 'admin.media.file', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language', 'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help'],
+        'system.admin.media.new' => ['admin.media.create', 'admin.media.upload', 'admin.media.upload-help', 'admin.media.original-file', 'admin.media.sources', 'admin.media.sources-help', 'admin.media.add-variant', 'admin.media.remove-variant', 'admin.media.breakpoint', 'admin.media.source-none', 'admin.media.variant', 'admin.media.choose-file', 'admin.media.dropzone-help', 'admin.media.file', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language', 'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help'],
         'system.admin.media.edit' => ['admin.media.edit', 'admin.media.save', 'admin.media.replace', 'admin.media.replace-help', 'admin.media.current-file', 'admin.media.delete', 'admin.media.delete-confirm', 'admin.media.delete-confirm-checkbox', 'admin.media.delete-confirm-required', 'admin.media.language', 'admin.media.current-language', 'admin.media.search-language', 'admin.media.preview', 'admin.media.effective-alt', 'admin.media.effective-title', 'admin.media.fallback-from', 'admin.media.updated', 'admin.media.replaced'],
     ];
 

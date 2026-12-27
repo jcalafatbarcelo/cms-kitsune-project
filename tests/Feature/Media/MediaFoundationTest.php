@@ -12,10 +12,11 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Enums\MediaFormat;
 use Modules\Media\Enums\MediaProfile;
-use Modules\Media\Enums\MediaVariant;
+use Modules\Media\Enums\MediaSourceKey;
 use Modules\Media\Exceptions\MediaOperationException;
 use Modules\Media\Models\Media;
 use Modules\Media\Models\MediaFile;
+use Modules\Media\Models\MediaSource;
 use Modules\Media\Models\MediaTranslation;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaStorage;
@@ -33,32 +34,32 @@ test('the Media module is discovered and its migrations create the foundation ta
         ->and(Schema::hasTable('media'))->toBeTrue()
         ->and(Schema::hasColumns('media', ['id', 'public_id', 'is_decorative', 'created_at', 'updated_at']))->toBeTrue()
         ->and(Schema::hasColumns('media_translations', ['id', 'media_id', 'language_id', 'alt', 'title', 'created_at', 'updated_at']))->toBeTrue()
-        ->and(Schema::hasColumns('media_files', ['id', 'media_id', 'profile', 'variant_key', 'format', 'mime_type', 'width', 'height', 'size', 'storage_disk', 'storage_key', 'checksum', 'version', 'original_name', 'created_at', 'updated_at']))->toBeTrue();
+        ->and(Schema::hasColumns('media_sources', ['id', 'media_id', 'profile', 'key', 'priority', 'created_at', 'updated_at']))->toBeTrue()
+        ->and(Schema::hasColumns('media_files', ['id', 'source_id', 'format', 'mime_type', 'width', 'height', 'size', 'storage_disk', 'storage_key', 'checksum', 'version', 'original_name', 'is_original', 'created_at', 'updated_at']))->toBeTrue();
 
     expect(config('media.disk'))->toBe('media')
         ->and(config('filesystems.disks.media.root'))->toBe(storage_path('app/public/media'))
         ->and(config('filesystems.disks.media.url'))->toBe(rtrim((string) config('app.url'), '/').'/storage/media')
         ->and(config('filesystems.disks.media.visibility'))->toBe('public')
         ->and(config('media.limits.file_bytes'))->toBe(3 * 1024 * 1024)
-        ->and(config('media.limits.total_bytes'))->toBe(30 * 1024 * 1024)
-        ->and(config('media.limits.files'))->toBe(20)
+        ->and(config('media.limits.total_bytes'))->toBe(10 * 1024 * 1024)
+        ->and(config('media.limits.files'))->toBe(10)
         ->and(config('media.limits.max_width'))->toBe(5000)
         ->and(config('media.limits.max_pixels'))->toBe(25_000_000)
         ->and(MediaProfile::Content->value)->toBe('content')
-        ->and(MediaVariant::Default->value)->toBe('default')
+        ->and(MediaSourceKey::Default->value)->toBe('default')
         ->and(array_map(fn (MediaFormat $format) => $format->value, MediaFormat::cases()))->toBe(['jpg', 'png', 'webp', 'gif']);
 });
 
 test('media tables enforce foreign keys, slot uniqueness and a media lookup index', function () {
     $manager = app(MediaManager::class);
     $media = $manager->create(MediaFixtures::pngUpload(), false, ['en' => ['alt' => 'A cat']]);
+    $source = $media->sources()->sole();
     $file = $media->files()->sole();
     $translation = $media->translations()->sole();
 
     expect(fn () => MediaFile::query()->create([
-        'media_id' => $media->id,
-        'profile' => $file->profile,
-        'variant_key' => $file->variant_key,
+        'source_id' => $source->id,
         'format' => $file->format,
         'mime_type' => 'image/png',
         'width' => 1,
@@ -69,6 +70,13 @@ test('media tables enforce foreign keys, slot uniqueness and a media lookup inde
         'checksum' => str_repeat('b', 64),
         'version' => 1,
     ]))->toThrow(QueryException::class);
+
+    expect(fn () => MediaSource::query()->create([
+        'media_id' => $media->id,
+        'profile' => 'content',
+        'key' => 'sm',
+        'priority' => 10,
+    ]))->not->toThrow(QueryException::class);
 
     expect(fn () => MediaTranslation::query()->create([
         'media_id' => $media->id,
@@ -84,12 +92,13 @@ test('media tables enforce foreign keys, slot uniqueness and a media lookup inde
     expect(fn () => DB::table('languages')->where('id', $spanish->id)->delete())->toThrow(QueryException::class);
 
     $indexes = Schema::getIndexes('media_files');
-    expect(collect($indexes)->contains(fn (array $index) => in_array('media_id', $index['columns'], true)))->toBeTrue();
+    expect(collect($indexes)->contains(fn (array $index) => in_array('source_id', $index['columns'], true)))->toBeTrue();
 
     DB::table('media_translations')->where('media_id', $media->id)->delete();
     DB::table('media')->where('id', $media->id)->delete();
 
-    expect(MediaFile::query()->where('media_id', $media->id)->count())->toBe(0);
+    expect(MediaFile::query()->count())->toBe(0)
+        ->and(MediaSource::query()->where('media_id', $media->id)->count())->toBe(0);
 });
 
 test('a valid upload stores the media, its translation, file metadata and audit event', function () {
@@ -99,6 +108,7 @@ test('a valid upload stores the media, its translation, file metadata and audit 
         ['en' => ['alt' => 'A cat', 'title' => 'Cat photo']],
     );
 
+    $source = $media->sources()->sole();
     $file = $media->files()->sole();
     $translation = $media->translations()->sole();
     $event = AdminAuditEvent::query()->where('operation', 'media.create')->sole();
@@ -108,8 +118,12 @@ test('a valid upload stores the media, its translation, file metadata and audit 
         ->and($media->is_decorative)->toBeFalse()
         ->and($translation->alt)->toBe('A cat')
         ->and($translation->title)->toBe('Cat photo')
-        ->and($file->profile)->toBe('content')
-        ->and($file->variant_key)->toBe('default')
+        ->and($source->profile)->toBe('content')
+        ->and($source->key)->toBe('default')
+        ->and($source->priority)->toBeNull()
+        ->and($source->isDefault())->toBeTrue()
+        ->and($file->source_id)->toBe($source->id)
+        ->and($file->is_original)->toBeTrue()
         ->and($file->format)->toBe('png')
         ->and($file->mime_type)->toBe('image/png')
         ->and($file->width)->toBe(1)
@@ -129,6 +143,13 @@ test('a valid upload stores the media, its translation, file metadata and audit 
             'public_id' => $media->public_id,
             'is_decorative' => false,
             'translations' => ['en' => ['alt' => 'A cat', 'title' => 'Cat photo']],
+        ])
+        ->and($event->after_state['files'][0])->toMatchArray([
+            'profile' => 'content',
+            'source_key' => 'default',
+            'priority' => null,
+            'format' => 'png',
+            'is_original' => true,
         ])
         ->and(json_encode($event->after_state))->not->toContain('media/')
         ->and(json_encode($event->after_state))->not->toContain('storage_key');
@@ -321,8 +342,9 @@ test('replacing a file rewrites the same deterministic key and increments its ve
         ->and($replacement->width)->toBe(2)
         ->and($replacement->height)->toBe(3)
         ->and($replacement->storage_key)->toBe($original->storage_key)
-        ->and($replacement->profile)->toBe('content')
-        ->and($replacement->variant_key)->toBe('default')
+        ->and($replacement->source->profile)->toBe('content')
+        ->and($replacement->source->key)->toBe('default')
+        ->and($replacement->is_original)->toBeTrue()
         ->and($replacement->format)->toBe('png')
         ->and(Storage::disk('media')->exists($original->storage_key))->toBeTrue()
         ->and(Storage::disk('media')->get($original->storage_key))->toBe(MediaFixtures::png(2, 3))
@@ -417,11 +439,15 @@ test('the total media size limit rejects a replacement when other slots fill the
     $original = $media->files()->sole();
     $originalContents = Storage::disk('media')->get($original->storage_key);
 
-    foreach (range(1, 10) as $index) {
-        MediaFile::query()->create([
+    foreach (range(1, 4) as $index) {
+        $extra = MediaSource::query()->create([
             'media_id' => $media->id,
             'profile' => 'content',
-            'variant_key' => 'extra-'.$index,
+            'key' => 'extra-'.$index,
+            'priority' => $index,
+        ]);
+        MediaFile::query()->create([
+            'source_id' => $extra->id,
             'format' => 'png',
             'mime_type' => 'image/png',
             'width' => 1,
@@ -438,7 +464,7 @@ test('the total media size limit rejects a replacement when other slots fill the
         $manager->replace($media->id, MediaFixtures::pngUpload('new.png', 2, 2));
         $this->fail('The total size limit should reject the replacement.');
     } catch (MediaOperationException $exception) {
-        expect($exception->errorKey())->toBe('too-large');
+        expect($exception->errorKey())->toBe('limit-exceeded');
     }
 
     expect(Storage::disk('media')->allFiles())->toHaveCount(1)
@@ -452,11 +478,15 @@ test('the media file count limit rejects a replacement when other slots fill the
     $original = $media->files()->sole();
     $originalContents = Storage::disk('media')->get($original->storage_key);
 
-    foreach (range(1, 20) as $index) {
-        MediaFile::query()->create([
+    foreach (range(1, 10) as $index) {
+        $extra = MediaSource::query()->create([
             'media_id' => $media->id,
             'profile' => 'content',
-            'variant_key' => 'extra-'.$index,
+            'key' => 'extra-'.$index,
+            'priority' => $index,
+        ]);
+        MediaFile::query()->create([
+            'source_id' => $extra->id,
             'format' => 'png',
             'mime_type' => 'image/png',
             'width' => 1,
@@ -473,7 +503,7 @@ test('the media file count limit rejects a replacement when other slots fill the
         $manager->replace($media->id, MediaFixtures::pngUpload('new.png', 2, 2));
         $this->fail('The file count limit should reject the replacement.');
     } catch (MediaOperationException $exception) {
-        expect($exception->errorKey())->toBe('too-large');
+        expect($exception->errorKey())->toBe('limit-exceeded');
     }
 
     expect(Storage::disk('media')->allFiles())->toHaveCount(1)
@@ -492,6 +522,7 @@ test('deleting a media removes rows and files but keeps the audit event', functi
 
     expect(Media::query()->count())->toBe(0)
         ->and(MediaTranslation::query()->count())->toBe(0)
+        ->and(MediaSource::query()->count())->toBe(0)
         ->and(MediaFile::query()->count())->toBe(0)
         ->and(Storage::disk('media')->exists($key))->toBeFalse()
         ->and($event->before_state)->toMatchArray(['media_id' => $media->id, 'public_id' => $media->public_id])
@@ -713,7 +744,7 @@ test('the create path enforces the configured media capacity limits before writi
         app(MediaManager::class)->create(MediaFixtures::pngUpload(), false, ['en' => ['alt' => 'A cat']]);
         $this->fail('The create path should enforce the media capacity limit.');
     } catch (MediaOperationException $exception) {
-        expect($exception->errorKey())->toBe('too-large');
+        expect($exception->errorKey())->toBe('limit-exceeded');
     }
 
     expect(Media::query()->count())->toBe(0)

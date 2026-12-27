@@ -43,16 +43,27 @@ Esos son dos predeterminados obligatorios, uno por contexto, que pueden apuntar
 al mismo idioma o a idiomas distintos. El paquete solo distribuye el catálogo
 `en`; para instalar otro idioma hay que aportar su catálogo Core.
 
-La migración de Media crea `media`, `media_translations` y `media_files`. El
+La migración de Media crea `media`, `media_translations`, `media_sources` y
+`media_files`. La migración de reinicio de Media deja el esquema limpio y elimina
+los datos previos de Media sin backfill; conserva `admin_audit_events`. En local,
+después de migrar, se limpian los archivos de `storage/app/public/media`. El
 servidor necesita permiso de escritura en `storage/app/public/media`. El disco
 público se selecciona con `MEDIA_DISK` y por defecto es `media`; su raíz es
 `storage/app/public/media` y se expone con `php artisan storage:link`. La URL
 pública se genera desde el disco y su base es `APP_URL + /storage/media`. Véase
 [Media](../developers/media.md) y [Gestión de Media](../administration/media.md).
 
-Las subidas de Media requieren `upload_max_filesize >= 3M`, un `post_max_size`
-suficiente para el formulario y, si hay proxy, un `client_max_body_size`
-equivalente o superior. Los detalles operativos están en
+Las subidas de Media tienen por defecto límites configurables de 3 MiB por
+archivo (`file_bytes`), 10 archivos (`files`) y 10 MiB por Media (`total_bytes`)
+mediante `config('media.limits')`. El alta con fuentes de art direction puede
+enviar el archivo original y los bloques `sources[]` completos en una sola
+petición, por lo que el servidor y el proxy deben dimensionarse para la
+configuración activa: `upload_max_filesize >= file_bytes`, `post_max_size` (y
+`client_max_body_size` si hay proxy) >= `total_bytes` más margen multipart, y
+`max_file_uploads >= files + 1` (recomendado 20). Con los valores por defecto
+equivale a `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
+`max_file_uploads >= 11` (recomendado 20) y `client_max_body_size >= 12m`. Los
+detalles operativos están en
 [Despliegue seguro](../administration/secure-deployment.md#almacenamiento-de-media).
 
 Comprobar el resultado con:

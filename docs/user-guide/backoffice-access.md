@@ -4,8 +4,9 @@
 
 El backoffice ofrece el acceso autenticado, un panel inicial y la gestión de
 Pages, Menus y Media. No incluye todavía la gestión de idiomas, overrides ni
-PageBuilder. Media permite gestionar archivos por perfil y variante desde la
-edición. El panel enlaza a las pantallas de
+PageBuilder. Media permite gestionar fuentes de art direction y archivos por
+perfil desde la edición. En el alta solo se añaden fuentes de contenido
+(`content`); OpenGraph se añade desde la edición. El panel enlaza a las pantallas de
 Pages, Menus, Media y auditoría. Las pantallas disponibles se adaptan a móvil,
 conservan foco visible para teclado y mantienen las tablas anchas dentro de un
 contenedor desplazable.

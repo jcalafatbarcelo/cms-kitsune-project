@@ -2,65 +2,97 @@
 
 namespace Modules\Media\Services;
 
+use Modules\Media\Enums\MediaSourceKey;
 use Modules\Media\Models\Media;
 use Modules\Media\Models\MediaFile;
+use Modules\Media\Models\MediaSource;
 
 final class MediaRenderData
 {
-    private const FALLBACK_ORDER = ['jpg', 'png', 'gif', 'webp'];
+    private const FORMAT_ORDER = ['webp', 'jpg', 'png', 'gif'];
 
     public function __construct(private readonly MediaUrlGenerator $urls) {}
 
     public function content(Media $media, string $locale, ?string $defaultLocale): ?array
     {
-        $files = $media->files->where('profile', 'content')->sortBy('width');
-        $defaults = $files->where('variant_key', 'default')->keyBy('format');
-        foreach (self::FALLBACK_ORDER as $format) {
-            if ($defaults->has($format)) {
-                $fallback = $defaults->get($format);
-                break;
-            }
-        }
-        if (! isset($fallback)) {
+        $media->loadMissing(['sources.files', 'translations.language']);
+
+        $contentSources = $media->sources
+            ->where('profile', 'content')
+            ->filter(fn (MediaSource $source) => $source->sourceKey() !== null);
+
+        $defaultSource = $contentSources->first(fn (MediaSource $source) => $source->sourceKey() === MediaSourceKey::Default);
+        $fallbackFile = $defaultSource?->files->sortBy('id')->first();
+
+        if (! $fallbackFile instanceof MediaFile) {
             return null;
         }
 
-        $formats = [];
-        foreach (['webp', 'jpg', 'png', 'gif'] as $format) {
-            $group = $files->where('format', $format);
-            if ($group->isNotEmpty()) {
-                $formats[$format] = [
-                    'type' => $group->first()->mime_type,
-                    'srcset' => $group->map(fn (MediaFile $file) => $this->urls->url($file).' '.$file->width.'w')->implode(', '),
+        $ordered = $contentSources
+            ->filter(fn (MediaSource $source) => $source->sourceKey()->isBreakpoint())
+            ->sortBy(fn (MediaSource $source) => $source->priority ?? PHP_INT_MAX)
+            ->values();
+
+        $noneSource = $contentSources->first(fn (MediaSource $source) => $source->sourceKey() === MediaSourceKey::None);
+        if ($noneSource !== null) {
+            $ordered->push($noneSource);
+        }
+
+        $formatOrder = array_flip(self::FORMAT_ORDER);
+        $sources = [];
+
+        foreach ($ordered as $source) {
+            $files = $source->files
+                ->sortBy(fn (MediaFile $file) => $formatOrder[$file->format] ?? PHP_INT_MAX)
+                ->values();
+
+            foreach ($files as $file) {
+                $sources[] = [
+                    'key' => $source->key,
+                    'media' => $source->mediaQuery(),
+                    'format' => $file->format,
+                    'type' => $file->mime_type,
+                    'srcset' => $this->urls->url($file),
                 ];
             }
         }
-        $image = $formats[$fallback->format] + [
-            'src' => $this->urls->url($fallback), 'width' => $fallback->width, 'height' => $fallback->height,
-        ];
-        unset($formats[$fallback->format]);
+
         $localized = $media->localizedDetails($locale, $defaultLocale);
         $title = $localized['title'];
         $title = is_string($title) && trim($title) !== '' ? $title : null;
 
         return [
-            'alt' => $localized['alt'], 'title' => $media->is_decorative ? null : $title,
-            'sources' => array_values($formats), 'fallback' => $image,
+            'alt' => $localized['alt'],
+            'title' => $media->is_decorative ? null : $title,
+            'sources' => $sources,
+            'fallback' => [
+                'src' => $this->urls->url($fallbackFile),
+                'width' => $fallbackFile->width,
+                'height' => $fallbackFile->height,
+            ],
         ];
     }
 
     public function openGraph(Media $media): ?array
     {
-        $files = $media->files->where('profile', 'opengraph')->where('variant_key', 'default')->keyBy('format');
-        foreach (self::FALLBACK_ORDER as $format) {
-            if ($file = $files->get($format)) {
-                return [
-                    'url' => $this->urls->url($file), 'type' => $file->mime_type,
-                    'width' => $file->width, 'height' => $file->height, 'alt' => $media->localized()['alt'],
-                ];
-            }
+        $media->loadMissing(['sources.files', 'translations.language']);
+
+        $source = $media->sources->first(
+            fn (MediaSource $candidate) => $candidate->profile === 'opengraph'
+                && $candidate->sourceKey() === MediaSourceKey::Default,
+        );
+        $file = $source?->files->sortBy('id')->first();
+
+        if (! $file instanceof MediaFile) {
+            return null;
         }
 
-        return null;
+        return [
+            'url' => $this->urls->url($file),
+            'type' => $file->mime_type,
+            'width' => $file->width,
+            'height' => $file->height,
+            'alt' => $media->localized()['alt'],
+        ];
     }
 }

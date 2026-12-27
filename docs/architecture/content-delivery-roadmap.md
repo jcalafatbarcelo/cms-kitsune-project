@@ -39,8 +39,8 @@ Fuentes relacionadas:
 | 7 | Backoffice de Pages | Completado | Auditoría durable y fundación de Pages | Gestión web de páginas, traducciones, jerarquía, publicación, tipos de contenido y contenido editorial |
 | 8 | Backoffice de Menus | Completado | Auditoría durable y fundación de Navigation | Gestión web de menús e ítems con referencia a Pages, selección de home por ítem y aislamiento por idioma |
 | 9 | Fundación de Media | Completado | Backoffice de Pages y Menus, auditoría durable y contrato de embeds disponible | `Media` reutilizable con almacenamiento, metadatos localizados, validación, ciclo de vida, auditoría y referencia estable |
-| 10 | Perfiles y variantes manuales de Media | Completado | Fundación de Media completada | Perfiles de uso y variantes manuales por ancho y OpenGraph, subidas manualmente, sin procesamiento automático ni rutas o HTML editables |
-| 11 | Fundación de PageBuilder | Previsto | Fundación de Media completada; perfiles y variantes de Media completados; Backoffice de Pages y Menus y contrato de presentación estables | Bloques declarativos, valores por instancia y locale, validación y renderizado Blade desde el backoffice |
+| 10 | Perfiles y fuentes de art direction de Media | Completado | Fundación de Media completada | Perfiles de uso `content`/`opengraph`, fuentes de art direction por breakpoint con prioridad automática y `none`, y OpenGraph, subidas manualmente, sin procesamiento automático ni rutas o HTML editables |
+| 11 | Fundación de PageBuilder | Previsto | Fundación de Media completada; perfiles y fuentes de art direction de Media completados; Backoffice de Pages y Menus y contrato de presentación estables | Bloques declarativos, valores por instancia y locale, validación y renderizado Blade desde el backoffice |
 | 12 | Sitemap transversal | Previsto | Pages publicados, Media estable y PageBuilder con referencias de imágenes | Sitemap de URLs e imágenes alimentado por proveedores, con caché e invalidación |
 | 13 | Extensiones de CMS Templates | Previsto | PageBuilder o una necesidad de presentación comprobable | UI catalogs propios, configuración, assets, presentaciones y bloques aportados por templates |
 | 14 | Tematización de vistas de sistema | Previsto | Módulo funcional y contrato de cada vista disponibles | Apariencia intercambiable de login, recuperación o backoffice sin alterar sus rutas, autorización o lógica |
@@ -94,10 +94,13 @@ entidad reutilizable con disco público, metadatos localizados (`alt` y `title`)
 validación de ficheros, autorización, auditoría, ciclo de vida y una URL de
 entrega estable generada desde el disco, que no depende de HTML editable ni de
 una ruta PHP propia. `MED-02` implementa los perfiles de uso `content` y
-`opengraph`, las variantes manuales por ancho real, la gestión de archivos por
-ranura en el backoffice y la representación pública `<picture>`; el paso 10 queda
-**completado** tras la validación funcional del usuario. No hay procesamiento
-automático de imágenes. La integración con embeds, el ADR de entrega remota/CDN y
+`opengraph`, la gestión de archivos en el backoffice y la representación pública
+`<picture>`; `MED-03` sustituye el modelo de variantes por ancho por fuentes de
+art direction por breakpoint (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`, `xl`)
+y `none`, con prioridad automática por breakpoint y una imagen por bloque de
+fuente. El paso 10
+queda **completado** tras la validación funcional del usuario. No hay
+procesamiento automático de imágenes. La integración con embeds, el ADR de entrega remota/CDN y
 la comprobación de referencias al borrar quedan diferidos al incremento que
 introduzca el primer consumidor. PageBuilder consumirá ambos sin administrar
 ficheros ni inventar otra estrategia de traducción.
@@ -118,6 +121,49 @@ Media. No se indexan imágenes huérfanas ni contenido no público.
 > La entrada “Sitemap transversal” es una decisión explícita de planificación
 > futura. No forma parte de `MED-01`, no añade código en este incremento y
 > requerirá su propia Spec aprobada antes de implementarse.
+
+## Planificación de los siguientes incrementos (no aprobada)
+
+> [!NOTE]
+> Esta sección recoge decisiones de planificación para los siguientes
+> incrementos. No aprueba comportamiento ni sustituye sus Specs; cada incremento
+> requerirá su propia Spec aprobada antes de implementarse.
+
+Estado al 27 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
+PR #73 está integrada en `main` (`c5ef6b4`). El alta de Media con fuentes de art
+direction descrita en `docs/specs/SPEC-media-create-variants.md` (Revisión) está
+implementada: `/admin/media/new` admite el archivo original `default` y bloques
+`sources[]` opcionales del perfil `content`, agrupados por breakpoint o `none`,
+con prioridad automática por breakpoint, formato derivado del MIME y una
+operación atómica con límites por defecto configurables de 10 archivos y 10 MiB
+por Media. La edición
+gestiona fuentes, sus breakpoints —recalculando automáticamente la prioridad— y
+archivos; OpenGraph mantiene su fuente `default` y se
+añade desde la edición.
+
+Orden acordado:
+
+1. **Embed de imagen en rich-text y campos tipados de Page.** Se abordará en una
+   rama nueva posterior; incluirá su propia Spec y el ADR de embeds.
+   - Tipo de embed `media.image` (nombre semántico; el render actual es
+     `<picture>`), con variantes de diseño, `EmbedType` registrado, vista Base
+     del embed, selector de Media en TinyMCE y ADR de embeds por ser Media el
+     primer consumidor. `cms-embed` es genérico para cualquier tipo de elemento,
+     no solo Media.
+   - Campos declarativos por content type (`text`, `rich-text`, `media`),
+     formulario uniforme en backoffice y selector de Media reutilizable.
+   - `system.static` editable de forma natural con campos `heading`, `message`
+     e `image` y fallback al catálogo Base, sin perder su condición de tipo de
+     sistema no seleccionable al crear Pages. Portada + texto se resolvería con
+     `hero.media` + `body.content`.
+   - Una Media inexistente o eliminada se degrada al placeholder del embed. Por
+     ahora no se bloquea el borrado de Media referenciada; mejora futura
+     anotada: registrar referencias y mostrar enlaces a las páginas o bloques
+     consumidores en pestaña nueva.
+2. **Fundación de PageBuilder** (paso 11).
+3. **Bloque SEO/OpenGraph** después de PageBuilder: `og_media_id`, selector
+   limitado a Media con perfil `opengraph`, metaetiquetas y
+   `MediaRenderData::openGraph()`.
 
 ## Dependencias de localización
 

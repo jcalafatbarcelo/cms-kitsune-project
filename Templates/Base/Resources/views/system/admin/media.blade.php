@@ -34,7 +34,8 @@
                     </thead>
                     <tbody>
                     @foreach($media as $item)
-                        @php($file = $item->files->first(fn ($candidate) => $candidate->profile === 'content' && $candidate->variant_key === 'default'))
+                        @php($defaultSource = $item->sources->first(fn ($source) => $source->profile === 'content' && $source->key === 'default'))
+                        @php($file = $defaultSource?->files->sortBy('id')->first())
                         @php($localized = $item->localized($defaultLocale, $defaultLocale))
                         <tr>
                             <td>

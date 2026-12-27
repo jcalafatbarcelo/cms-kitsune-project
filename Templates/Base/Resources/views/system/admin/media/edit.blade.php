@@ -21,54 +21,99 @@
             <h2>{{ $text('admin.media.files') }}</h2>
             <p class="c-adminpanel__help">{{ $text('admin.media.replace-help') }}</p>
         </header>
-        <ul class="c-adminfilelist">
-            @foreach($media->files as $file)
-                <li class="c-adminfilelist__item">
-                    <div class="c-adminfilelist__thumb">
-                        @isset($urls[$file->id])
-                            <img src="{{ $urls[$file->id] }}" alt="" width="56" height="56" loading="lazy">
-                        @endisset
-                    </div>
-                    <div class="c-adminfilelist__identity">
-                        <span class="c-adminfilelist__name">{{ $file->original_name }}</span>
-                        <span class="c-adminfilelist__slot">
-                            {{ $text('admin.media.'.$file->profile) }} · {{ $file->variant_key }}@if($file->variant_key !== 'default') · {{ $file->width }} px @endif
-                        </span>
-                    </div>
-                    <p class="c-adminfilelist__meta">
-                        <span>{{ strtoupper($file->format) }}</span>
-                        <span>{{ $file->width }}×{{ $file->height }}</span>
-                        <span>{{ $file->humanSize() }}</span>
-                    </p>
-                    <div class="c-adminfilelist__actions">
-                        <details class="c-admindisclosure">
-                            <summary aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace-action') }}</summary>
-                            <form class="c-adminform" method="POST" action="{{ route('admin.media.files.replace', [$media->id, $file->id]) }}" enctype="multipart/form-data">
-                                @csrf
-                                <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
-                                    <label class="c-adminbutton c--secondary" for="replace-file-{{ $file->id }}">{{ $text('admin.media.choose-file') }}</label>
-                                    <input class="c-admindropzone__input" id="replace-file-{{ $file->id }}" name="file" type="file" required data-media-file-input>
-                                    <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
-                                    <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
-                                    <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
+        <div class="c-adminsource__list">
+            @foreach($sources as $source)
+                @php($isDefaultSource = $source->key === 'default')
+                <section class="c-adminsource" aria-labelledby="source-heading-{{ $source->id }}">
+                    <header class="c-adminsource__header">
+                        <h3 class="c-adminsource__title" id="source-heading-{{ $source->id }}">
+                            {{ $text('admin.media.'.$source->profile) }} · {{ $source->key }}@if($source->mediaQuery() !== null) — {{ $source->mediaQuery() }}@elseif($source->key === 'none') — {{ $text('admin.media.source-none') }}@endif
+                        </h3>
+                        <p class="c-adminsource__meta">
+                            @if($isDefaultSource)
+                                {{ $text('admin.media.original') }}
+                            @else
+                                {{ $text('admin.media.priority') }}: {{ $source->priority }}
+                            @endif
+                        </p>
+                    </header>
+                    <ul class="c-adminfilelist">
+                        @foreach($source->files->sortBy('id') as $file)
+                            <li class="c-adminfilelist__item">
+                                <div class="c-adminfilelist__thumb">
+                                    @isset($urls[$file->id])
+                                        <img src="{{ $urls[$file->id] }}" alt="" width="56" height="56" loading="lazy">
+                                    @endisset
                                 </div>
-                                <button class="c-adminbutton" type="submit" aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.replace') }}</button>
-                            </form>
-                        </details>
-                        @unless($file->profile === 'content' && $file->variant_key === 'default')
+                                <div class="c-adminfilelist__identity">
+                                    <span class="c-adminfilelist__name">{{ $file->original_name }}</span>
+                                    <span class="c-adminfilelist__slot">
+                                        {{ $text('admin.media.'.$source->profile) }} · {{ $source->key }}@if($file->is_original) · {{ $text('admin.media.original') }}@endif
+                                    </span>
+                                </div>
+                                <p class="c-adminfilelist__meta">
+                                    <span>{{ strtoupper($file->format) }}</span>
+                                    <span>{{ $file->width }}×{{ $file->height }}</span>
+                                    <span>{{ $file->humanSize() }}</span>
+                                </p>
+                                <div class="c-adminfilelist__actions">
+                                    <details class="c-admindisclosure">
+                                        <summary aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $source->key }})">{{ $text('admin.media.replace-action') }}</summary>
+                                        <form class="c-adminform" method="POST" action="{{ route('admin.media.files.replace', [$media->id, $file->id]) }}" enctype="multipart/form-data">
+                                            @csrf
+                                            <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
+                                                <label class="c-adminbutton c--secondary" for="replace-file-{{ $file->id }}">{{ $text('admin.media.choose-file') }}</label>
+                                                <input class="c-admindropzone__input" id="replace-file-{{ $file->id }}" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required data-media-file-input>
+                                                <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
+                                                <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                                                <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
+                                            </div>
+                                            <button class="c-adminbutton" type="submit" aria-label="{{ $text('admin.media.replace') }}: {{ $file->original_name }} ({{ $source->key }})">{{ $text('admin.media.replace') }}</button>
+                                        </form>
+                                    </details>
+                                    @unless($source->profile === 'content' && $source->key === 'default')
+                                        <details class="c-admindisclosure">
+                                            <summary aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $source->key }})">{{ $text('admin.media.remove-action') }}</summary>
+                                            <form class="c-adminform" method="POST" action="{{ route('admin.media.files.delete', [$media->id, $file->id]) }}">
+                                                @csrf
+                                                <label><input type="checkbox" name="confirm_delete" value="1" required> {{ $text('admin.media.remove-file') }}: {{ $file->original_name }}</label>
+                                                <button class="c-adminbutton c--danger" type="submit" aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $source->key }})">{{ $text('admin.media.remove-file') }}</button>
+                                            </form>
+                                        </details>
+                                    @endunless
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @unless($isDefaultSource)
+                        <div class="c-adminsource__actions">
                             <details class="c-admindisclosure">
-                                <summary aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.remove-action') }}</summary>
-                                <form class="c-adminform" method="POST" action="{{ route('admin.media.files.delete', [$media->id, $file->id]) }}">
+                                <summary aria-label="{{ $text('admin.media.update-source') }}: {{ $source->key }}">{{ $text('admin.media.update-source-action') }}</summary>
+                                <form class="c-adminform" method="POST" action="{{ route('admin.media.sources.update', [$media->id, $source->id]) }}">
                                     @csrf
-                                    <label><input type="checkbox" name="confirm_delete" value="1" required> {{ $text('admin.media.remove-file') }}: {{ $file->original_name }}</label>
-                                    <button class="c-adminbutton c--danger" type="submit" aria-label="{{ $text('admin.media.remove-file') }}: {{ $file->original_name }} ({{ $file->variant_key }})">{{ $text('admin.media.remove-file') }}</button>
+                                    <label for="source-key-{{ $source->id }}">{{ $text('admin.media.breakpoint') }}</label>
+                                    <select id="source-key-{{ $source->id }}" name="breakpoint">
+                                        @foreach($sourceOptions as $option)
+                                            <option value="{{ $option['value'] }}" @selected($source->key === $option['value'])>{{ $option['value'] }}@if($option['mediaQuery'] !== null) — {{ $option['mediaQuery'] }}@else — {{ $text('admin.media.source-none') }}@endif</option>
+                                        @endforeach
+                                    </select>
+                                    <button class="c-adminbutton" type="submit">{{ $text('admin.media.update-source') }}</button>
                                 </form>
                             </details>
-                        @endunless
-                    </div>
-                </li>
+                            <details class="c-admindisclosure">
+                                <summary aria-label="{{ $text('admin.media.delete-source') }}: {{ $source->key }}">{{ $text('admin.media.delete-source') }}</summary>
+                                <form class="c-adminform" method="POST" action="{{ route('admin.media.sources.delete', [$media->id, $source->id]) }}">
+                                    @csrf
+                                    <p class="c-adminform__help">{{ $text('admin.media.delete-source-confirm') }}</p>
+                                    <label><input type="checkbox" name="confirm_delete" value="1" required> {{ $text('admin.media.delete-source-confirm-checkbox') }}</label>
+                                    <button class="c-adminbutton c--danger" type="submit" aria-label="{{ $text('admin.media.delete-source') }}: {{ $source->key }}">{{ $text('admin.media.delete-source') }}</button>
+                                </form>
+                            </details>
+                        </div>
+                    @endunless
+                </section>
             @endforeach
-        </ul>
+        </div>
     </section>
 
     <section class="c-adminpanel">
@@ -76,18 +121,24 @@
             <h2>{{ $text('admin.media.add-file') }}</h2>
             <p class="c-adminpanel__help">{{ $text('admin.media.add-file-help') }}</p>
         </header>
-        <form class="c-adminform" method="POST" action="{{ route('admin.media.files.add', $media->id) }}" enctype="multipart/form-data">
+        <form class="c-adminform" method="POST" action="{{ route('admin.media.files.add', $media->id) }}" enctype="multipart/form-data" data-media-add-file>
             @csrf
-            <label>{{ $text('admin.media.profile') }}
-                <select name="profile">
-                    @foreach(['content', 'opengraph'] as $profile)
-                        <option value="{{ $profile }}">{{ $text('admin.media.'.$profile) }}</option>
-                    @endforeach
-                </select>
-            </label>
+            <label for="add-file-profile-{{ $media->id }}">{{ $text('admin.media.profile') }}</label>
+            <select id="add-file-profile-{{ $media->id }}" name="profile" data-media-profile-select>
+                @foreach(['content', 'opengraph'] as $profile)
+                    <option value="{{ $profile }}">{{ $text('admin.media.'.$profile) }}</option>
+                @endforeach
+            </select>
+            <label for="add-file-source-{{ $media->id }}">{{ $text('admin.media.source-key') }}</label>
+            <select id="add-file-source-{{ $media->id }}" name="source_key" data-media-source-key-select>
+                @foreach($sourceOptions as $option)
+                    <option value="{{ $option['value'] }}" data-media-source-profile="content">{{ $option['value'] }}@if($option['mediaQuery'] !== null) — {{ $option['mediaQuery'] }}@else — {{ $text('admin.media.source-none') }}@endif @if($option['existing']) · {{ $text('admin.media.existing-source') }} @endif</option>
+                @endforeach
+                <option value="default" data-media-source-profile="opengraph">default</option>
+            </select>
             <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
                 <label class="c-adminbutton c--secondary" for="add-file-{{ $media->id }}">{{ $text('admin.media.choose-file') }}</label>
-                <input class="c-admindropzone__input" id="add-file-{{ $media->id }}" name="file" type="file" required data-media-file-input>
+                <input class="c-admindropzone__input" id="add-file-{{ $media->id }}" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required data-media-file-input>
                 <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
                 <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
                 <p class="c-admindropzone__error" data-media-file-error role="alert"></p>

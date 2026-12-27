@@ -111,26 +111,29 @@ procedente de la petición.
 `Resources/views/public/media/picture.blade.php`, disponible en el namespace
 `cms-template-base::public.media.picture`. No es una presentación: se incluye
 desde cualquier Blade y recibe una `Media` del dominio, el `locale` y un único
-array `$options` con `sizes` (`100vw` por defecto), `loading` (`lazy` por defecto;
-`eager` o `null` para omitirlo) y `decoding` (`async` por defecto). No lee esas
-variables sueltas del template padre:
+array `$options` con `loading` (`lazy` por defecto; `eager` o `null` para
+omitirlo) y `decoding` (`async` por defecto). No lee esas variables sueltas del
+template padre:
 
 ```blade
 @include('cms-template-base::public.media.picture', [
     'media' => $media,
     'locale' => $locale,
     'options' => [
-        'sizes' => '(min-width: 768px) 50vw, 100vw',
         'loading' => 'eager',
+        'decoding' => 'async',
     ],
 ])
 ```
 
 El parcial resuelve los datos con `MediaRenderData`, emite `<picture>` cuando hay
-archivos de `content` con un `<source>` por formato de compatibilidad y un `<img>`
-de respaldo con `srcset`, `sizes`, `width`, `height`, `alt` y `title` cuando
-exista. Una Media decorativa emite `alt=""` sin `title`; sin archivos de `content`
-no se renderiza nada. Los estilos globales de `picture`, `img` y
+archivo `default` de `content` con un `<source>` por archivo de las fuentes de
+art direction por breakpoint (ordenadas por prioridad) y `none` al final; cada
+`<source>` lleva `media` solo si tiene breakpoint, `type` y una única URL en
+`srcset`, y el `<img>` de respaldo usa el archivo `default` con `width`,
+`height`, `alt` y `title` cuando exista. No se emite `sizes` ni `srcset` en el
+`<img>`. Una Media decorativa emite `alt=""` sin `title`; sin archivo `default`
+de `content` no se renderiza nada. Los estilos globales de `picture`, `img` y
 `figure:has(> figcaption)` viven en `resources/css/public.css`; el contenedor
 padre define el ancho y el alto disponible. No se añaden clases propias de Media.
 

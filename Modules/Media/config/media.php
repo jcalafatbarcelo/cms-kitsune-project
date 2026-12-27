@@ -7,8 +7,8 @@ return [
 
     'limits' => [
         'file_bytes' => 3 * 1024 * 1024,
-        'total_bytes' => 30 * 1024 * 1024,
-        'files' => 20,
+        'total_bytes' => 10 * 1024 * 1024,
+        'files' => 10,
         'min_width' => 1,
         'min_height' => 1,
         'max_width' => 5000,

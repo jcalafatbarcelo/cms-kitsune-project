@@ -42,6 +42,35 @@ JavaScript pública mientras no haya interactividad pública. Los módulos
 administrativos viven bajo `resources/js/admin/` y se cargan solo en las vistas
 que los requieren.
 
+## Zonas de subida y bloques de fuente de Media
+
+Las pantallas administrativas de Media usan `resources/js/admin/media-upload.js`
+como mejora progresiva sobre las zonas `c-admindropzone` de `admin.css`. Cada
+zona declara `data-media-dropzone` y acepta un único archivo: si se arrastran
+varios, muestra un aviso y no selecciona ninguno. En el alta de Media, el
+contenedor `data-media-sources` agrupa bloques `data-media-source` con
+breakpoint y un archivo, sin campo de prioridad; la prioridad se deriva
+automáticamente en el servidor desde el breakpoint. **Add variant** clona el
+último bloque con ids y nombres únicos (`sources[n][...]`), limpia el archivo y
+mantiene el breakpoint seleccionado. **Remove variant** elimina el bloque cuando
+hay más de uno y actualiza el número visible/ordinal de los restantes (sin
+reenumerar `data-source-index`, `name` ni `id`); si solo queda uno, lo limpia
+(archivo, nombre, error y breakpoint inicial) y lo conserva como plantilla vacía
+para **Add variant**. **Add variant** y **Remove variant** se muestran solo cuando el
+script está activo; sin JavaScript el bloque inicial no ofrece eliminación y
+permite seleccionar breakpoint y archivo. En **Add file** y en la actualización
+de una fuente, el formulario solo
+envía breakpoint/fuente y archivo; el servidor recalcula la prioridad al cambiar
+el breakpoint. El selector de perfil de **Add file** habilita solo las fuentes
+válidas (`content` para breakpoints o `none`, `opengraph` solo para `default`).
+
+Las etiquetas, avisos y errores se asocian a los inputs mediante `for`/`id` y
+regiones `aria-live`/`role="alert"`. La agrupación de fuentes usa el componente
+`c-adminsource` (`__list`, `__header`, `__title`, `__meta`, `__actions`) definido
+en `admin.css` con variables de componente; el resto reutiliza `c-adminfieldset`,
+`c-adminfilelist` y `c-admindisclosure`. No se añaden estilos para hooks `js-` ni
+clases `a-` en el HTML.
+
 ## Estilos globales de Media
 
 `resources/css/public.css` define estilos globales, sin clases propias de Media,
@@ -57,5 +86,8 @@ para las imágenes de contenido:
 - La base de navegadores es Chrome/Edge 105+, Safari/iOS 15.4+ y Firefox 121+;
   la degradación sin `:has()` es aceptable y no oculta la imagen.
 
-El parcial público se documenta en
+El render público `<picture>` usa las media queries literales en `px` de los
+breakpoints de la metodología (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`,
+`xl`) y una fuente `none` sin `media`; no se usa `@custom-media` porque el
+proyecto no garantiza PostCSS. El parcial público se documenta en
 [Media](media.md) y [CMS Templates](cms-templates.md).
