@@ -51,7 +51,9 @@ En `/build`, ANTES de modificar archivos:
 - Si la rama actual no es `main` y corresponde al alcance autorizado, usarla; si
   no corresponde, crear una nueva o pedir decision ante cambios pendientes.
 - Antes de crear una rama desde `main`, DEBE verificar con evidencia e informar:
-  - que `main` esta limpia (`git status --porcelain` vacio);
+  - que el worktree actual esta limpio (`git status --porcelain` vacio) y, si
+    `main` esta activa en otro worktree (`git worktree list`), que ese worktree
+    tambien esta limpio; NO basta con comprobar solo el worktree actual;
   - que `main` coincide exactamente con la nube: tras `git fetch origin`, `main`
     y `origin/main` apuntan al mismo commit.
 - Si `main` no esta limpia o no coincide con `origin/main`, detener y notificar
