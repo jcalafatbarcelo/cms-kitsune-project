@@ -51,7 +51,7 @@ class MediaController extends Controller
             try {
                 $urls[$file->id] = $this->urls->url($file);
             } catch (RuntimeException) {
-                $urlWarning = $presentation->text('admin.media.errors.url-unavailable');
+                $urlWarning = $this->mediaText($presentation, 'admin.media.errors.url-unavailable');
             }
         }
 
@@ -71,6 +71,7 @@ class MediaController extends Controller
             'languages' => Language::query()->orderBy('id')->get(),
             'defaultLocale' => $this->defaultLocale(),
             'sourceOptions' => $this->sourceOptions(),
+            'uploadHelp' => $this->mediaText($presentation, 'admin.media.upload-help'),
         ]);
     }
 
@@ -96,7 +97,7 @@ class MediaController extends Controller
         $file = $request->file('file');
 
         if (! $file instanceof UploadedFile) {
-            $validator->errors()->add('file', $presentation->text('admin.media.errors.invalid-file'));
+            $validator->errors()->add('file', $this->mediaText($presentation, 'admin.media.errors.invalid-file'));
 
             return redirect()->route('admin.media.create')->withInput()->withErrors($validator);
         }
@@ -107,7 +108,7 @@ class MediaController extends Controller
         }
 
         if (! is_array($rawSources)) {
-            $validator->errors()->add('sources', $presentation->text('admin.media.errors.invalid-sources'));
+            $validator->errors()->add('sources', $this->mediaText($presentation, 'admin.media.errors.invalid-sources'));
 
             return redirect()->route('admin.media.create')->withInput()->withErrors($validator);
         }
@@ -188,7 +189,7 @@ class MediaController extends Controller
         if ($validator->fails()) {
             $errors = new MessageBag;
             foreach ($validator->errors()->keys() as $key) {
-                $errors->add($key, $presentation->text(match ($key) {
+                $errors->add($key, $this->mediaText($presentation, match ($key) {
                     'file' => 'admin.media.errors.invalid-file',
                     'source_key' => 'admin.media.errors.invalid-breakpoint',
                     default => 'admin.media.errors.invalid-profile',
@@ -254,7 +255,7 @@ class MediaController extends Controller
         $validator = Validator::make($request->all(), [
             'confirm_delete' => ['accepted'],
         ], [
-            'confirm_delete.accepted' => $presentation->text('admin.media.source-delete-confirm-required'),
+            'confirm_delete.accepted' => $this->mediaText($presentation, 'admin.media.source-delete-confirm-required'),
         ]);
 
         if ($validator->fails()) {
@@ -311,7 +312,7 @@ class MediaController extends Controller
         $file = $request->file('file');
 
         if (! $file instanceof UploadedFile) {
-            $validator->errors()->add('file', $presentation->text('admin.media.errors.invalid-file'));
+            $validator->errors()->add('file', $this->mediaText($presentation, 'admin.media.errors.invalid-file'));
 
             return redirect()->route('admin.media.edit', $mediaId)->withInput()->withErrors($validator);
         }
@@ -343,7 +344,7 @@ class MediaController extends Controller
         $validator = Validator::make($request->all(), [
             'confirm_delete' => ['accepted'],
         ], [
-            'confirm_delete.accepted' => $presentation->text('admin.media.delete-confirm-required'),
+            'confirm_delete.accepted' => $this->mediaText($presentation, 'admin.media.delete-confirm-required'),
         ]);
 
         if ($validator->fails()) {
@@ -394,7 +395,7 @@ class MediaController extends Controller
             try {
                 $urls[$file->id] = $this->urls->url($file);
             } catch (RuntimeException) {
-                $urlWarning = $presentation->text('admin.media.errors.url-unavailable');
+                $urlWarning = $this->mediaText($presentation, 'admin.media.errors.url-unavailable');
             }
         }
 
@@ -433,18 +434,51 @@ class MediaController extends Controller
         return LanguageSetting::query()->with('frontendDefaultLanguage')->findOrFail(1)->frontendDefaultLanguage->locale;
     }
 
+    /** @return array<string, string> */
+    private function limitReplacements(): array
+    {
+        return [
+            ':files' => (string) (int) config('media.limits.files'),
+            ':total_size' => $this->formatBytes((int) config('media.limits.total_bytes')),
+            ':file_size' => $this->formatBytes((int) config('media.limits.file_bytes')),
+        ];
+    }
+
+    private function mediaText(AdminPresentation $presentation, string $key): string
+    {
+        return strtr($presentation->text($key), $this->limitReplacements());
+    }
+
+    private function formatBytes(int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024) {
+            return $this->trimNumber($bytes / (1024 * 1024)).' MiB';
+        }
+
+        if ($bytes >= 1024) {
+            return $this->trimNumber($bytes / 1024).' KiB';
+        }
+
+        return $bytes.' B';
+    }
+
+    private function trimNumber(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+    }
+
     private function failure(AdminPresentation $presentation, string $uiKey, string $route, ?int $mediaId = null): RedirectResponse
     {
         $redirect = redirect()->route($route, $mediaId === null ? [] : ['media' => $mediaId]);
 
-        return $redirect->withInput()->withErrors(['operation' => $presentation->text($uiKey)]);
+        return $redirect->withInput()->withErrors(['operation' => $this->mediaText($presentation, $uiKey)]);
     }
 
     private function creationFailure(AdminPresentation $presentation, string $uiKey, string $field): RedirectResponse
     {
         return redirect()->route('admin.media.create')
             ->withInput()
-            ->withErrors([$field => $presentation->text($uiKey)]);
+            ->withErrors([$field => $this->mediaText($presentation, $uiKey)]);
     }
 
     private function normalizeCreateErrors(MessageBag $errors, AdminPresentation $presentation): MessageBag
@@ -453,13 +487,13 @@ class MediaController extends Controller
 
         foreach ($errors->toArray() as $key => $messages) {
             if ($key === 'file') {
-                $normalized->add('file', $presentation->text('admin.media.errors.invalid-file'));
+                $normalized->add('file', $this->mediaText($presentation, 'admin.media.errors.invalid-file'));
 
                 continue;
             }
 
             if ($key === 'sources' || str_starts_with($key, 'sources.')) {
-                $normalized->add('sources', $presentation->text('admin.media.errors.invalid-sources'));
+                $normalized->add('sources', $this->mediaText($presentation, 'admin.media.errors.invalid-sources'));
 
                 continue;
             }

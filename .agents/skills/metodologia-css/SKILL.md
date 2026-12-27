@@ -128,8 +128,10 @@ Las media queries (breakpoints) de un componente o tema se colocan
 archivo. El objetivo es que todo lo que afecta a un componente o a un tema quede
 localizado en un único punto. Ordena las media de menor a mayor (mobile-first).
 
-Esto **no altera la jerarquía ni la cascada** del CSS: el orden entre selectores
-de bloques distintos no cambia la especificidad.
+Mover media queries **puede alterar la cascada y el orden de origen** entre
+reglas de igual especificidad con selectores solapados. Mantén las media queries
+locales a su componente, pero comprueba siempre el orden de origen y los
+selectores solapados para no cambiar qué regla prevalece.
 
 ## 6. Variables CSS
 
@@ -211,16 +213,16 @@ valor literal.
 | Token `@custom-media` | Sufijo | Media query | Uso recomendado |
 |-----------------------|--------|-------------|-----------------|
 | `--bp-sm` | `-sm` | `(max-width: 320px)` | Mobile muy pequeño |
-| `--bp-m` | `-m` | `(max-width: 767px)` | Mobile general |
-| `--bp-t` | `-t` | `(min-width: 768px) and (max-width: 1024px)` | Tablet |
+| `--bp-m` | `-m` | `(max-width: 767.98px)` | Mobile general |
+| `--bp-t` | `-t` | `(min-width: 768px) and (max-width: 1024.98px)` | Tablet |
 | `--bp-nm` | `-nm` | `(min-width: 768px)` | No mobile |
 | `--bp-nt` | `-nt` | `(min-width: 1025px)` | No tablet (desktop base) |
-| `--bp-d1` | `-d1` | `(min-width: 1025px) and (max-width: 1279px)` | Desktop compacto |
-| `--bp-d2` | `-d2` | `(min-width: 1280px) and (max-width: 1619px)` | Laptop grande / 1440px |
+| `--bp-d1` | `-d1` | `(min-width: 1025px) and (max-width: 1279.98px)` | Desktop compacto |
+| `--bp-d2` | `-d2` | `(min-width: 1280px) and (max-width: 1619.98px)` | Laptop grande / 1440px |
 | `--bp-d3` | `-d3` | `(min-width: 1620px)` | Desktop ancho |
 | `--bp-xl` | `-xl` | `(min-width: 1920px)` | Ultra ancho / 4K inicial |
-| `--bp-om`, `--bp-ot`, … | `-om`, `-ot`, … | `only (rango)` | Overrides exclusivos |
-| `--bp-c-*` | `-c*` | `(custom)` | Rangos específicos por componente |
+| `--bp-om`, `--bp-ot`, … | `-om`, `-ot`, … | `(min-width: 768px) and (max-width: 1024.98px)` | Overrides exclusivos |
+| `--bp-c-*` | `-c*` | `(min-width: 768px) and (max-width: 1024.98px)` | Rangos específicos por componente |
 
 ### Nomenclatura de sufijos responsive
 
@@ -233,7 +235,7 @@ Estructura sugerida: `[condicion][tamano][rango]`
 Ejemplos:
 
 - `.c-card-nm` → aplicable a todo lo que no sea mobile (`min-width: 768px`).
-- `.c-slider-od2` → override que solo vive en `1280px`–`1619px`.
+- `.c-slider-od2` → override que solo vive en `1280px`–`1619.98px`.
 
 ## 8. Flujo de trabajo
 
@@ -379,6 +381,8 @@ a { color: var(--color-primario); }
 - [ ] Los estilos transversales (`t-`) no dependen de la estructura del bloque.
 - [ ] Los `.t-` están **antes** de los `.c-`.
 - [ ] Cada media query está **después** de su bloque base (tema o componente).
+- [ ] Al mover media queries se ha comprobado el orden de origen y los selectores
+      solapados entre reglas de igual especificidad.
 - [ ] En los breakpoints se han reutilizado las variables cuando bastaban.
 - [ ] No se usa `@custom-media` salvo con PostCSS garantizado.
 - [ ] La solución cumple WCAG AA (semántica, contraste y foco).

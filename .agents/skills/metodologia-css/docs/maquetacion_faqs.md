@@ -7,7 +7,7 @@ Aquí encontrarás una lista de problemas habituales localizados y donde "suele"
 Cuando tenemos problemas de estilos que no se adaptan correctamente, conviene revisar ciertos puntos antes de abordar soluciones más complejas:
 
 - El CSS está correctamente cargado (es la última versión).
-- Hemos limpiado el caché (de Joomla y del navegadcor) por si es un problema de cacché.
+- Hemos limpiado la caché (de Joomla y del navegador) por si es un problema de caché.
 - Hemos comprobado en qué dispositivos / navegadores aparece el error (y en qué `media`).
 - Revisamos que el estilo que se tiene que aplicar está bien "apuntado". Es muy común que, por ejemplo, `.c-textofoto` esté declarado y cuando vamos a declarar la misma clase en un `media` concreto haya un error de escritura, `.c-textfoto` (en este ejemplo hemos quitado una `o`, por lo que el apuntador ya no es correcto y no lo encontrará el navegador).
 - Comprobamos que el contenedor que da error, no está heredando estilos que no contemplados.

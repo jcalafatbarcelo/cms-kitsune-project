@@ -316,6 +316,7 @@ function buildSourceBlock(index = 0, { removable = false } = {}) {
     const select = element('select', {
         id: `source-${index}-breakpoint`,
         name: `sources[${index}][breakpoint]`,
+        'data-media-breakpoint-select': '',
     });
     select.value = 'sm';
     select.options = [option('sm'), option('t')];
@@ -369,7 +370,7 @@ test('Add variant clones a source block with unique ids and names and clears onl
 
     assert.equal(add.hidden, false);
     assert.equal(list.querySelectorAll('[data-media-source]').length, 1);
-    assert.equal(list.querySelector('[data-media-remove-variant]').hidden, true);
+    assert.equal(list.querySelector('[data-media-remove-variant]').hidden, false);
 
     add.dispatch('click');
     const blocks = list.querySelectorAll('[data-media-source]');
@@ -399,6 +400,58 @@ test('Add variant clones a source block with unique ids and names and clears onl
     assert.equal(remaining.length, 2);
     assert.equal(remaining[0].querySelector('[data-source-number]').textContent, '1');
     assert.equal(remaining[1].querySelector('[data-source-number]').textContent, '2');
+});
+
+test('Remove variant clears the only source block and keeps it as an empty template', () => {
+    const { section, list, add } = buildCreateSection();
+    initializeSourceBlocks(section);
+
+    const initial = list.querySelector('[data-media-source]');
+    const select = initial.querySelector('[data-media-breakpoint-select]');
+    select.value = 't';
+
+    initial.querySelector('[data-media-remove-variant]').dispatch('click');
+
+    assert.equal(list.querySelectorAll('[data-media-source]').length, 1);
+    assert.equal(list.querySelector('[data-media-file-input]').value, '');
+    assert.equal(list.querySelector('[data-media-file-name]').textContent, '');
+    assert.equal(list.querySelector('[data-media-file-error]').textContent, '');
+    assert.equal(select.value, 'sm');
+    assert.equal(list.querySelector('[data-media-remove-variant]').hidden, false);
+
+    add.dispatch('click');
+    const blocks = list.querySelectorAll('[data-media-source]');
+    assert.equal(blocks.length, 2);
+    assert.equal(blocks[1].querySelector('[data-media-file-input]').getAttribute('name'), 'sources[1][file]');
+    assert.equal(blocks[1].querySelector('[data-media-breakpoint-select]').value, 'sm');
+});
+
+test('Remove variant resets an invalid old breakpoint placeholder to sm', () => {
+    const { section, list } = buildCreateSection();
+    const block = list.querySelector('[data-media-source]');
+    const select = block.querySelector('[data-media-breakpoint-select]');
+    select.options = [option('w640'), option('sm'), option('t')];
+    select.value = 'w640';
+    initializeSourceBlocks(section);
+
+    block.querySelector('[data-media-remove-variant]').dispatch('click');
+
+    assert.equal(list.querySelectorAll('[data-media-source]').length, 1);
+    assert.equal(select.value, 'sm');
+});
+
+test('Remove variant deletes the first block when another block remains', () => {
+    const { section, list, add } = buildCreateSection();
+    initializeSourceBlocks(section);
+    add.dispatch('click');
+
+    const blocks = list.querySelectorAll('[data-media-source]');
+    blocks[0].querySelector('[data-media-remove-variant]').dispatch('click');
+
+    const remaining = list.querySelectorAll('[data-media-source]');
+    assert.equal(remaining.length, 1);
+    assert.equal(remaining[0].getAttribute('data-source-index'), '1');
+    assert.equal(remaining[0].querySelector('[data-source-number]').textContent, '1');
 });
 
 test('cloneSourceBlock keeps the original block untouched', () => {

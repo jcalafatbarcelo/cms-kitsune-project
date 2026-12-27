@@ -139,6 +139,37 @@ export function renumberSourceBlocks(list) {
     });
 }
 
+export function clearSourceBlock(block) {
+    const fileInput = block.querySelector('[data-media-file-input]');
+    if (fileInput) {
+        fileInput.value = '';
+    }
+
+    const name = block.querySelector('[data-media-file-name]');
+    if (name) {
+        name.textContent = '';
+    }
+
+    const error = block.querySelector('[data-media-file-error]');
+    if (error) {
+        error.textContent = '';
+    }
+
+    const dropzone = block.querySelector('[data-media-dropzone]');
+    if (dropzone) {
+        dropzone.classList?.remove('is-dragover');
+    }
+
+    const select = block.querySelector('[data-media-breakpoint-select]');
+    if (select && select.options?.length > 0) {
+        const options = Array.from(select.options);
+        const initial = options.find((option) => option.value === 'sm' && !option.disabled)
+            ?? options.find((option) => !option.disabled && !option.hidden)
+            ?? options[0];
+        select.value = initial.value;
+    }
+}
+
 export function initializeSourceBlocks(container) {
     const list = container.querySelector('[data-media-source-list]') ?? container;
     const addButton = container.querySelector('[data-media-add-variant]');
@@ -148,15 +179,20 @@ export function initializeSourceBlocks(container) {
     }
 
     const bindBlock = (block) => {
-        const index = Number(block.dataset?.sourceIndex ?? block.getAttribute?.('data-source-index') ?? 0);
         const removeButton = block.querySelector('[data-media-remove-variant]');
 
-        if (index > 0 && removeButton) {
+        if (removeButton) {
             removeButton.hidden = false;
             removeButton.removeAttribute?.('hidden');
             removeButton.addEventListener('click', () => {
-                block.remove();
-                renumberSourceBlocks(list);
+                const blocks = Array.from(list.querySelectorAll('[data-media-source]'));
+
+                if (blocks.length > 1) {
+                    block.remove();
+                    renumberSourceBlocks(list);
+                } else {
+                    clearSourceBlock(block);
+                }
             });
         }
 

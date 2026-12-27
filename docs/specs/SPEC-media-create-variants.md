@@ -181,7 +181,8 @@ consumidor de embeds/PageBuilder.
   - incluye **Add variant** para duplicar el bloque con ids/nombres únicos,
     limpiar el archivo y permitir añadir otro breakpoint o el mismo con otro
     formato;
-  - permite eliminar bloques añadidos;
+  - permite eliminar o limpiar bloques de fuente, incluido el primero; si solo
+    queda uno se limpia y permanece como plantilla vacía para **Add variant**;
   - conserva accesibilidad, etiquetas asociadas, foco visible, `aria-live` y
     funcionamiento sin JavaScript para el bloque inicial.
 - Edición:
@@ -194,11 +195,16 @@ consumidor de embeds/PageBuilder.
 - Validaciones y errores localizados en Base `en`: breakpoint inválido,
   `slot-occupied` por breakpoint+formato, dimensiones, límites, archivo
   inválido, `default-required` y errores de compensación existentes. Cualquier
-  `priority` enviada por el cliente se ignora.
+  `priority` enviada por el cliente se ignora. Los mensajes de límites (ayuda de
+  subida y error agregado) muestran los valores activos de
+  `config('media.limits')`, no cifras fijas.
 - Atomicidad del alta: si falla un archivo, límite, colisión, escritura,
   transacción o auditoría, no se crean filas ni auditoría y se intenta limpiar
   best-effort lo escrito. Un único `media.create` audita el conjunto; el estado
-  por archivo incluye fuente/breakpoint y formato, sin binarios ni claves.
+  por archivo incluye fuente/breakpoint y formato, sin binarios ni claves. En
+  `updateSource`, la restauración de archivos tras rollback comprueba el lease y
+  no sobrescribe almacenamiento ajeno si el lease se perdió; en ese caso marca
+  limpieza pendiente.
 - Rutas existentes de reemplazo/borrado se adaptan a fuentes; `Add file`
   permite elegir breakpoint/fuente en `content` y solo `default` en `opengraph`.
 
@@ -228,6 +234,10 @@ consumidor de embeds/PageBuilder.
   `max_file_uploads >= 11` recomendado 20, `client_max_body_size >= 12m`).
 - `php artisan cms:template:sync` sigue siendo necesario tras cambios de
   catálogo/presentación.
+- Documentar que, tras la migración destructiva en un despliegue existente, hay
+  que eliminar los archivos antiguos de todos los discos de Media configurados
+  (no solo en local), porque pueden seguir siendo públicamente accesibles aunque
+  hayan desaparecido sus filas.
 
 ## 6. Calidad, seguridad y deuda
 

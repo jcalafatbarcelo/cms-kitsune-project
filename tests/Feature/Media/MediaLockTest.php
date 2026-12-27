@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Enums\MediaProfile;
 use Modules\Media\Exceptions\MediaOperationException;
 use Modules\Media\Services\MediaLock;
 use Modules\Media\Services\MediaManager;
@@ -131,6 +132,42 @@ test('a lost lease during replacement aborts without touching the slot', functio
         expect($file->fresh()->version)->toBe(1)
             ->and(Storage::disk('media')->get($file->storage_key))->toBe($original)
             ->and(Storage::disk('media')->allFiles())->toBe([$file->storage_key]);
+    } finally {
+        $competing?->release();
+    }
+});
+
+test('a lost lease during a source update rollback skips restoring stale files and reports pending cleanup', function () {
+    $manager = app(MediaManager::class);
+    $media = $manager->create(MediaFixtures::pngUpload(), true, []);
+    $file = $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
+    $source = $file->source;
+    $oldKey = $file->storage_key;
+    $targetKey = $media->public_id.'/content/t.webp';
+    $mediaId = $media->id;
+    $competing = null;
+
+    $this->mock(AdminAuditLogger::class)->shouldReceive('record')->andThrow(new RuntimeException('Audit destination unavailable'));
+    $this->app->forgetInstance(MediaManager::class);
+    Event::listen(TransactionRolledBack::class, function () use ($mediaId, $oldKey, &$competing) {
+        if ($competing !== null) {
+            return;
+        }
+        $this->travel(61)->seconds();
+        $competing = Cache::lock('media:mutate:'.$mediaId, 60);
+        expect($competing->get())->toBeTrue();
+        Storage::disk('media')->put($oldKey, 'newer-file-bytes');
+    });
+
+    try {
+        expect(fn () => app(MediaManager::class)->updateSource($mediaId, $source->id, 't'))
+            ->toThrow(RuntimeException::class, 'Audit destination unavailable');
+
+        expect(app(MediaManager::class)->cleanupPending())->toBeTrue()
+            ->and($source->fresh()->key)->toBe('sm')
+            ->and($file->fresh()->storage_key)->toBe($oldKey)
+            ->and(Storage::disk('media')->get($oldKey))->toBe('newer-file-bytes')
+            ->and(Storage::disk('media')->exists($targetKey))->toBeTrue();
     } finally {
         $competing?->release();
     }

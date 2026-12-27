@@ -35,12 +35,12 @@ enum MediaSourceKey: string
     {
         return match ($this) {
             self::Sm => '(max-width: 320px)',
-            self::M => '(max-width: 767px)',
-            self::T => '(min-width: 768px) and (max-width: 1024px)',
+            self::M => '(max-width: 767.98px)',
+            self::T => '(min-width: 768px) and (max-width: 1024.98px)',
             self::Nm => '(min-width: 768px)',
             self::Nt => '(min-width: 1025px)',
-            self::D1 => '(min-width: 1025px) and (max-width: 1279px)',
-            self::D2 => '(min-width: 1280px) and (max-width: 1619px)',
+            self::D1 => '(min-width: 1025px) and (max-width: 1279.98px)',
+            self::D2 => '(min-width: 1280px) and (max-width: 1619.98px)',
             self::D3 => '(min-width: 1620px)',
             self::Xl => '(min-width: 1920px)',
             self::Default, self::None => null,

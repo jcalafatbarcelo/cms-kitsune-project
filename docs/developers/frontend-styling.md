@@ -52,11 +52,14 @@ contenedor `data-media-sources` agrupa bloques `data-media-source` con
 breakpoint y un archivo, sin campo de prioridad; la prioridad se deriva
 automáticamente en el servidor desde el breakpoint. **Add variant** clona el
 último bloque con ids y nombres únicos (`sources[n][...]`), limpia el archivo y
-mantiene el breakpoint seleccionado. Los bloques añadidos se pueden eliminar
-con **Remove variant**, que junto con **Add variant** se muestra solo cuando el
-script está activo. El bloque inicial funciona sin JavaScript y no ofrece
-eliminación; permite seleccionar breakpoint y archivo aunque el script no esté
-activo. En **Add file** y en la actualización de una fuente, el formulario solo
+mantiene el breakpoint seleccionado. **Remove variant** elimina el bloque cuando
+hay más de uno y actualiza el número visible/ordinal de los restantes (sin
+reenumerar `data-source-index`, `name` ni `id`); si solo queda uno, lo limpia
+(archivo, nombre, error y breakpoint inicial) y lo conserva como plantilla vacía
+para **Add variant**. **Add variant** y **Remove variant** se muestran solo cuando el
+script está activo; sin JavaScript el bloque inicial no ofrece eliminación y
+permite seleccionar breakpoint y archivo. En **Add file** y en la actualización
+de una fuente, el formulario solo
 envía breakpoint/fuente y archivo; el servidor recalcula la prioridad al cambiar
 el breakpoint. El selector de perfil de **Add file** habilita solo las fuentes
 válidas (`content` para breakpoints o `none`, `opengraph` solo para `default`).

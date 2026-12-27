@@ -121,19 +121,19 @@ last-review: "2025-11-07"
 
 ### Tokens `@custom-media`
 
-Declarar cada rango una sola vez usando `@custom-media` con nombres alineados a los sufijos:
+Por defecto se usan valores literales en `px`; `@custom-media` es condicional y solo se usa cuando está garantizado PostCSS. En ese caso, declara cada rango una sola vez con nombres alineados a los sufijos:
 
 ```css
 @custom-media --bp-sm (max-width: 320px);
-@custom-media --bp-m (max-width: 767px);
-@custom-media --bp-t (min-width: 768px) and (max-width: 1024px);
+@custom-media --bp-m (max-width: 767.98px);
+@custom-media --bp-t (min-width: 768px) and (max-width: 1024.98px);
 @custom-media --bp-nm (min-width: 768px);
 @custom-media --bp-nt (min-width: 1025px);
-@custom-media --bp-d1 (min-width: 1025px) and (max-width: 1279px);
-@custom-media --bp-d2 (min-width: 1280px) and (max-width: 1619px);
+@custom-media --bp-d1 (min-width: 1025px) and (max-width: 1279.98px);
+@custom-media --bp-d2 (min-width: 1280px) and (max-width: 1619.98px);
 @custom-media --bp-d3 (min-width: 1620px);
 @custom-media --bp-xl (min-width: 1920px);
-/* Opcionales: --bp-om/--bp-ot/... para rangos solo; --bp-c-* para medias custom */
+/* Opcionales: --bp-om/--bp-ot/... para rangos acotados; --bp-c-* para medias custom */
 ```
 
 Uso ejemplo:
@@ -155,16 +155,16 @@ Uso ejemplo:
 | Token `@custom-media` | Sufijo | Media query | Uso recomendado |
 |-----------------------|--------|-------------|-----------------|
 | `--bp-sm`             | `-sm`  | `@media (max-width: 320px)` | Mobile ultra pequeno. |
-| `--bp-m`              | `-m`   | `@media (max-width: 767px)` | Mobile general. |
-| `--bp-t`              | `-t`   | `@media (min-width: 768px) and (max-width: 1024px)` | Tablet. |
+| `--bp-m`              | `-m`   | `@media (max-width: 767.98px)` | Mobile general. |
+| `--bp-t`              | `-t`   | `@media (min-width: 768px) and (max-width: 1024.98px)` | Tablet. |
 | `--bp-nm`             | `-nm`  | `@media (min-width: 768px)` | No mobile. |
 | `--bp-nt`             | `-nt`  | `@media (min-width: 1025px)` | No tablet (desktop base). |
-| `--bp-d1`             | `-d1`  | `@media (min-width: 1025px) and (max-width: 1279px)` | Desktop compacto. |
-| `--bp-d2`             | `-d2`  | `@media (min-width: 1280px) and (max-width: 1619px)` | Laptop grande / 1440px. |
+| `--bp-d1`             | `-d1`  | `@media (min-width: 1025px) and (max-width: 1279.98px)` | Desktop compacto. |
+| `--bp-d2`             | `-d2`  | `@media (min-width: 1280px) and (max-width: 1619.98px)` | Laptop grande / 1440px. |
 | `--bp-d3`             | `-d3`  | `@media (min-width: 1620px)` | Desktop ancho. |
 | `--bp-xl`             | `-xl`  | `@media (min-width: 1920px)` | Ultra ancho / 4K inicial. |
-| `--bp-om`, `--bp-ot`, etc. | `-om`, `-ot`, ... | `@media only (rango)` | Overrides exclusivos. |
-| `--bp-c-*`            | `-c*`  | `@media (custom)` | Rangos especificos por componente. |
+| `--bp-om`, `--bp-ot`, etc. | `-om`, `-ot`, ... | `@media (min-width: 768px) and (max-width: 1024.98px)` | Overrides exclusivos. |
+| `--bp-c-*`            | `-c*`  | `@media (min-width: 768px) and (max-width: 1024.98px)` | Rangos especificos por componente. |
 
 **Estructura sugerida para los sufijos:** `[condicion][tamano][rango]`
 
@@ -185,12 +185,12 @@ Ejemplos:
 4. Etiqueta estados (`is-`) y anadidos (`has-`).
 5. Aplica temas (`t-`) para estilos transversales.
 6. Declara punteros (`js-`) para hooks JavaScript.
-7. Usa los tokens `@custom-media` y sufijos correspondientes.
+7. Usa valores literales de breakpoints en `px`; `@custom-media` solo si está garantizado PostCSS.
 8. Revisa la checklist antes de finalizar.
 
 ## 6.1 Escalabilidad responsive (criterios obligatorios)
 
-- Trabaja en enfoque **mobile-first** usando los tokens `@custom-media` definidos.
+- Trabaja en enfoque **mobile-first** usando los valores literales de breakpoints en `px`; `@custom-media` solo se usa si está garantizado PostCSS.
 - Evita tamaños rigidos; prioriza unidades relativas y layouts flexibles.
 - Diseña pensando en evolucion del componente: estados (`is-`), contenidos opcionales (`has-`) y variantes (`c--`) deben poder crecer sin romper la base.
 

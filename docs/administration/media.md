@@ -32,7 +32,8 @@ pestañas accesibles con teclado (flechas, Inicio y Fin). Con siete o más se
 muestra un selector de idioma con búsqueda. Los paneles ocultos siguen formando
 parte del formulario y se envían al guardar.
 
-Se rechazan archivos de más de 3 MiB, con dimensiones fuera de 1×1 a
+Se rechazan archivos que superen el límite por defecto configurable de 3 MiB
+(`config('media.limits.file_bytes')`), con dimensiones fuera de 1×1 a
 5.000×5.000, con más de 25 MP, con MIME y extensión incoherentes o que no sean
 una imagen interpretable. SVG, HTML y ejecutables no están permitidos. Un archivo
 sin extensión se acepta si su MIME real es válido; el formato y la extensión de
@@ -56,12 +57,12 @@ opcionales asociadas a un breakpoint de la metodología CSS (`sm`, `m`, `t`, `nm
 | Breakpoint | Media query | Prioridad automática |
 | :--- | :--- | ---: |
 | `sm` | `(max-width: 320px)` | 10 |
-| `m` | `(max-width: 767px)` | 20 |
-| `t` | `(min-width: 768px) and (max-width: 1024px)` | 30 |
+| `m` | `(max-width: 767.98px)` | 20 |
+| `t` | `(min-width: 768px) and (max-width: 1024.98px)` | 30 |
 | `nm` | `(min-width: 768px)` | 90 |
 | `nt` | `(min-width: 1025px)` | 80 |
-| `d1` | `(min-width: 1025px) and (max-width: 1279px)` | 40 |
-| `d2` | `(min-width: 1280px) and (max-width: 1619px)` | 50 |
+| `d1` | `(min-width: 1025px) and (max-width: 1279.98px)` | 40 |
+| `d2` | `(min-width: 1280px) and (max-width: 1619.98px)` | 50 |
 | `d3` | `(min-width: 1620px)` | 70 |
 | `xl` | `(min-width: 1920px)` | 60 |
 | `none` | sin `media` | 100 |
@@ -78,7 +79,11 @@ El alta muestra una zona de archivo original y bloques de fuente con un selector
 de breakpoint y zona de arrastrar y soltar de un archivo, sin campo de prioridad.
 **Add variant** duplica un bloque con ids y nombres únicos, limpia el archivo
 seleccionado y permite añadir otro breakpoint o repetir el mismo con otro
-formato; los bloques añadidos se pueden eliminar con **Remove variant**. El
+formato. **Remove variant** elimina el bloque cuando hay más de uno y actualiza
+el número visible/ordinal de los restantes (no se reenumeran los atributos
+`data-source-index`, `name` ni `id`, que conservan su índice original); si solo
+queda un bloque, lo limpia (archivo, nombre, error y breakpoint inicial) y lo
+mantiene como plantilla vacía para **Add variant**. El
 bloque inicial funciona sin JavaScript y un bloque sin archivo se ignora al
 enviar. Todas las zonas mantienen etiquetas asociadas, foco visible,
 `aria-live` y mensajes de error anunciados.
@@ -106,10 +111,13 @@ por su prioridad automática ascendente, después se renderiza la fuente `none`
 (sin `media`) y al final el `<img>` de `default`. Dentro de cada fuente los
 formatos se renderizan en el orden fijo `webp`, `jpg`, `png` y `gif`.
 
-Los límites de 10 archivos y 10 MiB por Media cuentan todos los perfiles, fuentes
-y archivos, y se comprueban antes de escribir; en el alta incluyen el archivo
-original y `sources[]`. No hay redimensionado automático ni generación de
-variantes: el operador prepara cada archivo. Las acciones de la lista de archivos
+Los límites configurados (por defecto 10 archivos y 10 MiB por Media, con 3 MiB
+por archivo) cuentan todos los perfiles, fuentes y archivos, y se comprueban antes
+de escribir; en el alta incluyen el archivo original y `sources[]`. La ayuda de
+subida y los mensajes de límite muestran los valores activos de
+`config('media.limits')` (`files`, `total_bytes` y `file_bytes`). No hay
+redimensionado automático ni generación de variantes: el operador prepara cada
+archivo. Las acciones de la lista de archivos
 registran `media.file.add`, `media.file.replace` o `media.file.delete`; la
 actualización y eliminación de fuentes registran `media.source.update` y
 `media.source.delete`; la ruta heredada **Reemplazar archivo** de la Media
@@ -179,7 +187,8 @@ Los errores de dominio se muestran en el idioma del backoffice con mensajes
 estables:
 
 - tipo de archivo no permitido;
-- tamaño superior a 3 MiB o límite agregado de 10 archivos y 10 MiB superado;
+- límite por archivo o límite agregado superados, mostrando los valores activos
+  de `config('media.limits')`;
 - dimensiones no admitidas;
 - breakpoint no válido o no permitido para el perfil;
 - formato repetido en una fuente: use **Reemplazar archivo**;

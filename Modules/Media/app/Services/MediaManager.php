@@ -567,6 +567,11 @@ class MediaManager
                 });
             } catch (Throwable $exception) {
                 foreach (array_reverse($moved) as $move) {
+                    if (! $lease->tryRenew()) {
+                        $this->markCleanupPending();
+
+                        break;
+                    }
                     if (! $this->storage->move($move['disk'], $move['to'], $move['from'])) {
                         $this->markCleanupPending();
                     }

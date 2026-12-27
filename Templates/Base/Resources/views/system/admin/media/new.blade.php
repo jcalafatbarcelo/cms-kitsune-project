@@ -25,7 +25,7 @@
         <section class="c-adminpanel">
             <header class="c-adminpanel__header">
                 <h2>{{ $text('admin.media.original-file') }}</h2>
-                <p class="c-adminpanel__help">{{ $text('admin.media.upload-help') }}</p>
+                <p class="c-adminpanel__help">{{ $uploadHelp }}</p>
             </header>
             <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
                 <label class="c-adminbutton c--secondary" for="create-file">{{ $text('admin.media.choose-file') }}</label>
@@ -53,7 +53,7 @@
                     <fieldset class="c-adminfieldset" data-media-source data-source-index="{{ $index }}">
                         <legend>{{ $text('admin.media.variant') }} <span data-source-number>{{ $loop->iteration }}</span></legend>
                         <label for="source-{{ $index }}-breakpoint">{{ $text('admin.media.breakpoint') }}</label>
-                        <select id="source-{{ $index }}-breakpoint" name="sources[{{ $index }}][breakpoint]">
+                        <select id="source-{{ $index }}-breakpoint" name="sources[{{ $index }}][breakpoint]" data-media-breakpoint-select>
                             @if(! in_array($oldBreakpoint, $optionValues, true))
                                 <option value="{{ $oldBreakpoint }}" selected>{{ $oldBreakpoint }}</option>
                             @endif

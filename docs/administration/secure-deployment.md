@@ -100,6 +100,12 @@ MEDIA_DISK=media
 - Mantener configurados los discos anteriores mientras existan archivos
   antiguos. Retirar un disco en uso impide generar sus URLs y puede dejar
   huérfanos.
+- **Migración destructiva de Media:** tras ejecutar en un despliegue existente la
+  migración que reinicia el esquema de Media hay que eliminar obligatoriamente los
+  archivos antiguos de todos los discos de Media configurados (incluidos los
+  discos anteriores de `MEDIA_DISK`), no solo de `storage/app/public/media`: sin
+  filas que los referencien pueden seguir siendo públicamente accesibles. En
+  local se limpia `storage/app/public/media`.
 - Si el borrado de un archivo falla, la aplicación lo registra sin exponer la
   clave y el backoffice muestra un aviso; el operador debe revisar el disco y
   limpiar el archivo manualmente.

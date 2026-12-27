@@ -2,6 +2,7 @@
 
 use App\Models\AdminAuditEvent;
 use App\Services\Admin\AdminAuditLogger;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -131,6 +132,57 @@ test('a failed source update audit restores the source metadata and moves its fi
         ->and(AdminAuditEvent::query()->where('operation', 'media.source.update')->count())->toBe(0);
 });
 
+test('a multi-format source update restores every moved file after a mid-move failure and can be retried', function () {
+    $id = $this->media->id;
+    $jpg = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm');
+    $webp = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
+    $source = $jpg->source;
+    $jpgKey = $jpg->storage_key;
+    $webpKey = $webp->storage_key;
+    $targetJpgKey = $this->media->public_id.'/content/t.jpg';
+    $targetWebpKey = $this->media->public_id.'/content/t.webp';
+
+    $realDisk = Storage::disk('media');
+    $moveCalls = 0;
+    $disk = Mockery::mock(Filesystem::class);
+    $disk->shouldReceive('move')->andReturnUsing(function (string $from, string $to) use ($realDisk, &$moveCalls) {
+        $moveCalls++;
+        if ($moveCalls === 2) {
+            return false;
+        }
+
+        return $realDisk->move($from, $to);
+    });
+    Storage::set('media', $disk);
+
+    expect(fn () => $this->manager->updateSource($id, $source->id, 't'))
+        ->toThrow(MediaOperationException::class, 'generic');
+
+    Storage::set('media', $realDisk);
+
+    expect($moveCalls)->toBe(3)
+        ->and($source->fresh()->key)->toBe('sm')
+        ->and($jpg->fresh()->storage_key)->toBe($jpgKey)
+        ->and($webp->fresh()->storage_key)->toBe($webpKey)
+        ->and($realDisk->exists($jpgKey))->toBeTrue()
+        ->and($realDisk->exists($webpKey))->toBeTrue()
+        ->and($realDisk->get($jpgKey))->toBe(MediaFixtures::jpeg())
+        ->and($realDisk->get($webpKey))->toBe(MediaFixtures::webp())
+        ->and($realDisk->exists($targetJpgKey))->toBeFalse()
+        ->and($realDisk->exists($targetWebpKey))->toBeFalse();
+
+    $updated = $this->manager->updateSource($id, $source->id, 't');
+
+    expect($updated->key)->toBe('t')
+        ->and($updated->priority)->toBe(30)
+        ->and($jpg->fresh()->storage_key)->toBe($targetJpgKey)
+        ->and($webp->fresh()->storage_key)->toBe($targetWebpKey)
+        ->and($realDisk->exists($targetJpgKey))->toBeTrue()
+        ->and($realDisk->exists($targetWebpKey))->toBeTrue()
+        ->and($realDisk->exists($jpgKey))->toBeFalse()
+        ->and($realDisk->exists($webpKey))->toBeFalse();
+});
+
 test('open graph supports audited file mutations without leaking disk keys', function () {
     $id = $this->media->id;
     $file = $this->manager->addFile($id, MediaProfile::OpenGraph, MediaFixtures::jpegUpload());
@@ -195,7 +247,7 @@ test('picture renders art direction sources by priority, none last and webp befo
         ->and($sources[1])->toContain('media="(max-width: 320px)"')
         ->and($sources[1])->toContain('type="image/jpeg"')
         ->and($sources[1])->toContain('srcset="'.$urls->url($smJpg).'"')
-        ->and($sources[2])->toContain('media="(max-width: 767px)"')
+        ->and($sources[2])->toContain('media="(max-width: 767.98px)"')
         ->and($sources[2])->toContain('type="image/gif"')
         ->and($sources[2])->toContain('srcset="'.$urls->url($mGif).'"')
         ->and($sources[3])->not->toContain('media=')

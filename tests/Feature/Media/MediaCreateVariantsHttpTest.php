@@ -65,6 +65,43 @@ test('the creation screen shows original, source blocks and language panels with
         ->and(substr_count($html, '<section class="c-adminpanel'))->toBe(3);
 });
 
+test('creation help and limit errors show the active media limits configuration', function () {
+    $admin = mediaCreateVariantsAdmin();
+    config([
+        'media.limits.files' => 7,
+        'media.limits.total_bytes' => 5 * 1024 * 1024,
+        'media.limits.file_bytes' => 2 * 1024 * 1024,
+    ]);
+
+    $this->actingAs($admin)->get('/admin/media/new')->assertOk()
+        ->assertSee('JPEG, PNG, WebP or GIF up to 2 MiB each. Up to 7 files and 5 MiB per media.');
+
+    config(['media.limits.files' => 3]);
+
+    $this->actingAs($admin)->from('/admin/media/new')->post('/admin/media', [
+        'file' => MediaFixtures::pngUpload('original.png'),
+        'sources' => [
+            ['breakpoint' => 'sm', 'file' => MediaFixtures::jpegUpload('sm.jpg')],
+            ['breakpoint' => 'm', 'file' => MediaFixtures::webpUpload('m.webp')],
+            ['breakpoint' => 't', 'file' => MediaFixtures::gifUpload('t.gif')],
+        ],
+        'translations' => ['en' => ['alt' => 'A cat']],
+    ])->assertRedirect('/admin/media/new')
+        ->assertSessionHasErrors('sources');
+
+    expect(session('errors')->first('sources'))->toBe('The media exceeds the allowed limit of 3 files and 5 MiB in total.');
+
+    $this->actingAs($admin)->from('/admin/media/new')->post('/admin/media', [
+        'file' => MediaFixtures::upload('huge.png', MediaFixtures::png().str_repeat("\0", 2 * 1024 * 1024)),
+        'translations' => ['en' => ['alt' => 'A cat']],
+    ])->assertRedirect('/admin/media/new')
+        ->assertSessionHasErrors('file');
+
+    expect(session('errors')->first('file'))->toBe('This file exceeds the allowed 2 MiB size limit.')
+        ->and(Media::query()->count())->toBe(0)
+        ->and(Storage::disk('media')->allFiles())->toBe([]);
+});
+
 test('the superadministrator creates media with breakpoint sources grouped and one audit event', function () {
     $admin = mediaCreateVariantsAdmin();
     MediaFixtures::installLanguage('es_ES');

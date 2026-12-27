@@ -33,8 +33,10 @@ La migración `2026_12_27_000000_reset_media_sources.php` sustituye el esquema
 anterior de Media por este esquema limpio: elimina las filas existentes de Media
 sin backfill desde las antiguas variantes por ancho y conserva
 `admin_audit_events`. Su `down` restaura el esquema anterior vacío; no recupera
-datos. Los archivos físicos de `storage/app/public/media` se limpian en la
-validación local de la migración.
+datos. En un despliegue existente es obligatorio eliminar los archivos antiguos de
+todos los discos de Media configurados (no solo de `storage/app/public/media`):
+tras desaparecer las filas pueden seguir siendo públicamente accesibles sin
+referencias. En la validación local se limpia `storage/app/public/media`.
 
 Los enums viven en `Modules/Media/app/Enums`:
 
@@ -59,12 +61,12 @@ se usa `@custom-media` porque el proyecto no garantiza PostCSS:
 | Clave | Media query | Prioridad por defecto |
 | :--- | :--- | ---: |
 | `sm` | `(max-width: 320px)` | 10 |
-| `m` | `(max-width: 767px)` | 20 |
-| `t` | `(min-width: 768px) and (max-width: 1024px)` | 30 |
+| `m` | `(max-width: 767.98px)` | 20 |
+| `t` | `(min-width: 768px) and (max-width: 1024.98px)` | 30 |
 | `nm` | `(min-width: 768px)` | 90 |
 | `nt` | `(min-width: 1025px)` | 80 |
-| `d1` | `(min-width: 1025px) and (max-width: 1279px)` | 40 |
-| `d2` | `(min-width: 1280px) and (max-width: 1619px)` | 50 |
+| `d1` | `(min-width: 1025px) and (max-width: 1279.98px)` | 40 |
+| `d2` | `(min-width: 1280px) and (max-width: 1619.98px)` | 50 |
 | `d3` | `(min-width: 1620px)` | 70 |
 | `xl` | `(min-width: 1920px)` | 60 |
 | `none` | sin `media` | 100 |
@@ -148,9 +150,12 @@ Antes de persistir se comprueba:
 - extensión del nombre coherente con el MIME real cuando está presente; un
   archivo sin extensión se acepta y se almacena con la extensión derivada;
 - imagen interpretable mediante `getimagesize` y MIME coincidente;
-- tamaño máximo de 3 MiB por archivo;
-- tamaño total de 10 MiB y 10 archivos por Media, comprobados en creación,
-  adición y reemplazo antes de escribir; el alta puede enviar el original y los
+- límite por defecto configurable de 3 MiB por archivo
+  (`config('media.limits.file_bytes')`);
+- límites por defecto configurables de 10 MiB y 10 archivos por Media
+  (`config('media.limits.total_bytes')` y `config('media.limits.files')`),
+  comprobados en creación, adición y reemplazo antes de escribir; con esos
+  valores, el alta puede enviar el original y los
   bloques `sources[]` en una sola petición de hasta 10 archivos y 10 MiB, por lo
   que PHP y el proxy deben aceptar `upload_max_filesize >= 3M`,
   `post_max_size >= 12M`, `max_file_uploads >= 11` (recomendado 20) y
@@ -205,7 +210,9 @@ antes de escribir:
 - `slot-occupied`: formato ya presente en la fuente;
 - `invalid-sources` / `invalid-file` / `dimensions` / `too-large` /
   `limit-exceeded`: estructura, archivo, dimensiones, límite por archivo o
-  límite agregado de 10 archivos y 10 MiB.
+  límite agregado. La ayuda de subida y estos mensajes de límite se renderizan
+  con los valores activos de `config('media.limits')` (`files`, `total_bytes` y
+  `file_bytes`).
 
 La creación es atómica: un archivo inválido, un límite excedido o una colisión
 no crea filas, archivos ni auditoría. Los archivos se escriben fuera de la

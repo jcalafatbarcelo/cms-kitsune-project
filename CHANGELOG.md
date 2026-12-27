@@ -193,6 +193,13 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Modificado
 
+- Revisión CodeRabbit de Media: breakpoints con límites superiores continuos
+  (`767.98px`, `1024.98px`, `1279.98px` y `1619.98px`) en metodología y render;
+  ayuda de subida y errores de límites dinámicos desde `config('media.limits')`;
+  **Remove variant** limpia el último bloque de fuente como plantilla vacía;
+  restauración de `updateSource` condicionada al lease y completa para varios
+  formatos; y documentación de limpieza obligatoria de todos los discos de Media
+  tras la migración destructiva.
 - Reordenado el roadmap de contenido para situar la fundación y las variantes
   manuales de Media antes de PageBuilder, con la auditoría, el contrato de embeds
   y la referencia estable como dependencias.
@@ -321,4 +328,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-27 20:58 UTC
+Fecha de última modificación: 2026-12-27 22:06 UTC
