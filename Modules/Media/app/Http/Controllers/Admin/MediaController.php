@@ -247,7 +247,12 @@ class MediaController extends Controller
             return $this->failure($presentation, 'admin.media.errors.generic', 'admin.media.edit', $mediaId);
         }
 
-        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', ['type' => 'success', 'key' => 'admin.media.source-updated']);
+        $cleanupPending = $this->media->cleanupPending();
+
+        return redirect()->route('admin.media.edit', $mediaId)->with('admin_flash', [
+            'type' => $cleanupPending ? 'warning' : 'success',
+            'key' => $cleanupPending ? 'admin.media.source-updated-with-warning' : 'admin.media.source-updated',
+        ]);
     }
 
     public function deleteSource(int $mediaId, int $sourceId, Request $request, AdminPresentation $presentation): RedirectResponse

@@ -32,7 +32,7 @@ test('Base declares the Media system presentations and their UI keys', function 
         'admin.media.source-none', 'admin.media.original', 'admin.media.source-key',
         'admin.media.existing-source', 'admin.media.update-source', 'admin.media.update-source-action',
         'admin.media.delete-source', 'admin.media.delete-source-confirm', 'admin.media.delete-source-confirm-checkbox',
-        'admin.media.source-delete-confirm-required', 'admin.media.source-updated', 'admin.media.source-deleted',
+        'admin.media.source-delete-confirm-required', 'admin.media.source-updated', 'admin.media.source-updated-with-warning', 'admin.media.source-deleted',
         'admin.media.source-deleted-with-warning', 'admin.media.variant',
         'admin.media.choose-file', 'admin.media.dropzone-help',
         'admin.media.errors.invalid-sources', 'admin.media.errors.invalid-breakpoint',

@@ -137,7 +137,7 @@ test('a lost lease during replacement aborts without touching the slot', functio
     }
 });
 
-test('a lost lease during a source update rollback skips restoring stale files and reports pending cleanup', function () {
+test('a lost lease during a source update rollback skips cleaning stale copies and reports pending cleanup', function () {
     $manager = app(MediaManager::class);
     $media = $manager->create(MediaFixtures::pngUpload(), true, []);
     $file = $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
@@ -168,6 +168,38 @@ test('a lost lease during a source update rollback skips restoring stale files a
             ->and($file->fresh()->storage_key)->toBe($oldKey)
             ->and(Storage::disk('media')->get($oldKey))->toBe('newer-file-bytes')
             ->and(Storage::disk('media')->exists($targetKey))->toBeTrue();
+    } finally {
+        $competing?->release();
+    }
+});
+
+test('a lost lease after a committed source update keeps the original files and reports pending cleanup', function () {
+    $manager = app(MediaManager::class);
+    $media = $manager->create(MediaFixtures::pngUpload(), true, []);
+    $file = $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
+    $source = $file->source;
+    $oldKey = $file->storage_key;
+    $targetKey = $media->public_id.'/content/t.webp';
+    $mediaId = $media->id;
+    $competing = null;
+    Event::listen(TransactionCommitted::class, function () use ($mediaId, &$competing) {
+        if ($competing !== null) {
+            return;
+        }
+        $this->travel(61)->seconds();
+        $competing = Cache::lock('media:mutate:'.$mediaId, 60);
+        expect($competing->get())->toBeTrue();
+    });
+
+    try {
+        $updated = $manager->updateSource($mediaId, $source->id, 't');
+
+        expect($updated->key)->toBe('t')
+            ->and($updated->priority)->toBe(30)
+            ->and($file->fresh()->storage_key)->toBe($targetKey)
+            ->and($manager->cleanupPending())->toBeTrue()
+            ->and(Storage::disk('media')->exists($targetKey))->toBeTrue()
+            ->and(Storage::disk('media')->exists($oldKey))->toBeTrue();
     } finally {
         $competing?->release();
     }

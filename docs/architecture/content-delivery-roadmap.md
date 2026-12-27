@@ -131,11 +131,12 @@ Media. No se indexan imágenes huérfanas ni contenido no público.
 
 Estado al 27 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
 PR #73 está integrada en `main` (`c5ef6b4`). El alta de Media con fuentes de art
-direction descrita en `docs/specs/SPEC-media-create-variants.md` (Aprobada) está
+direction descrita en `docs/specs/SPEC-media-create-variants.md` (Revisión) está
 implementada: `/admin/media/new` admite el archivo original `default` y bloques
 `sources[]` opcionales del perfil `content`, agrupados por breakpoint o `none`,
 con prioridad automática por breakpoint, formato derivado del MIME y una
-operación atómica con límites de 10 archivos y 10 MiB por Media. La edición
+operación atómica con límites por defecto configurables de 10 archivos y 10 MiB
+por Media. La edición
 gestiona fuentes, sus breakpoints —recalculando automáticamente la prioridad— y
 archivos; OpenGraph mantiene su fuente `default` y se
 añade desde la edición.

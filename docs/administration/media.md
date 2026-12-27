@@ -97,8 +97,11 @@ La edición agrupa las fuentes de `content` y `opengraph` y muestra todos sus
 archivos. Las fuentes distintas de `default` se pueden crear añadiendo un
 archivo con un breakpoint nuevo, eliminar con confirmación explícita y actualizar
 cambiando el breakpoint, que recalcula automáticamente su prioridad; al cambiar
-el breakpoint se renombran de forma coordinada las claves de almacenamiento de
-sus archivos. Los formularios de actualizar fuente y **Add file** solo envían
+el breakpoint se copian los archivos a las nuevas claves dentro de la transacción
+y, tras el commit, se eliminan las claves originales con limpieza guardada por
+lease. Si la limpieza queda pendiente (lease perdido o fallo al borrar), el
+backoffice muestra un aviso de advertencia y la actualización sigue siendo válida.
+Los formularios de actualizar fuente y **Add file** solo envían
 breakpoint/fuente y archivo, sin campo de prioridad. Cada archivo se puede
 reemplazar o eliminar. `default` no se elimina: su archivo original se reemplaza.
 En el perfil `opengraph` solo existe la fuente `default` con un archivo; desde la
@@ -203,8 +206,10 @@ Un fallo de validación, base de datos o auditoría en creación revierte la
 mutación y compensa todos los archivos escritos; si la limpieza best-effort
 falla se registra un aviso sin claves y puede quedar un huérfano. Los errores de
 archivo del alta se asocian a `file` o al bloque `sources[]` correspondiente y
-conservan los metadatos, breakpoint y textos introducidos mediante old input. Un fallo al actualizar una fuente revierte sus metadatos y devuelve sus
-archivos a las claves anteriores. En reemplazo se valida la capacidad antes de
+conservan los metadatos, breakpoint y textos introducidos mediante old input. Un fallo al actualizar una fuente revierte sus metadatos, conserva los
+archivos originales y limpia solo las copias de destino con el lease renovado;
+tras el commit elimina las claves originales con limpieza guardada por lease. En
+reemplazo se valida la capacidad antes de
 escribir y se conserva una copia del contenido anterior; si falla la escritura,
 la base de datos o la auditoría, se restaura el contenido y se mantienen versión,
 checksum, tamaño y dimensiones. Si no había archivo anterior, se elimina el

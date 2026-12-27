@@ -23,7 +23,7 @@ class TemplateManifestValidator
         'admin.media.source-none', 'admin.media.original', 'admin.media.source-key',
         'admin.media.existing-source', 'admin.media.update-source', 'admin.media.update-source-action',
         'admin.media.delete-source', 'admin.media.delete-source-confirm', 'admin.media.delete-source-confirm-checkbox',
-        'admin.media.source-delete-confirm-required', 'admin.media.source-updated', 'admin.media.source-deleted',
+        'admin.media.source-delete-confirm-required', 'admin.media.source-updated', 'admin.media.source-updated-with-warning', 'admin.media.source-deleted',
         'admin.media.source-deleted-with-warning',
         'admin.media.alt', 'admin.media.image-title', 'admin.media.decorative', 'admin.media.decorative-help',
         'admin.media.format', 'admin.media.dimensions', 'admin.media.size', 'admin.media.edit', 'admin.media.delete',

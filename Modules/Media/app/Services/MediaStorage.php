@@ -78,6 +78,36 @@ class MediaStorage
         }
     }
 
+    public function copy(string $diskName, string $fromKey, string $toKey): bool
+    {
+        try {
+            $copied = $this->disk($diskName)->copy($fromKey, $toKey);
+        } catch (Throwable) {
+            $this->discardFailedCopy($diskName, $toKey);
+            Log::warning('Media storage copy failed.', ['disk' => $diskName]);
+
+            return false;
+        }
+
+        if (! $copied) {
+            $this->discardFailedCopy($diskName, $toKey);
+            Log::warning('Media storage copy failed.', ['disk' => $diskName]);
+        }
+
+        return (bool) $copied;
+    }
+
+    private function discardFailedCopy(string $diskName, string $key): void
+    {
+        try {
+            if (! $this->disk($diskName)->delete($key)) {
+                Log::warning('Media storage copy cleanup failed.', ['disk' => $diskName]);
+            }
+        } catch (Throwable) {
+            Log::warning('Media storage copy cleanup failed.', ['disk' => $diskName]);
+        }
+    }
+
     public function move(string $diskName, string $fromKey, string $toKey): bool
     {
         try {

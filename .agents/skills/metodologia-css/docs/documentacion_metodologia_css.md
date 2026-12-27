@@ -85,6 +85,8 @@ last-review: "2025-11-07"
 ```
 
 ```css
+.t-especial, .t-warning, .t-error { /* Temas transversales */ }
+
 .c-slider { /* Estilos genericos del slider */ }
 .c-slider.c--deportes { /* Ajustes de la variante deportes */ }
 .c-slider__item { /* Elementos dentro del slider */ }
@@ -95,8 +97,6 @@ last-review: "2025-11-07"
 
 .c-ficha__picture { /* Dependiente directo del bloque */ }
 .c-ficha__text { /* Texto dentro de la ficha */ }
-
-.t-especial, .t-warning, .t-error { /* Temas transversales */ }
 ```
 
 ### Reglas clave
@@ -133,7 +133,7 @@ Por defecto se usan valores literales en `px`; `@custom-media` es condicional y 
 @custom-media --bp-d2 (min-width: 1280px) and (max-width: 1619.98px);
 @custom-media --bp-d3 (min-width: 1620px);
 @custom-media --bp-xl (min-width: 1920px);
-/* Opcionales: --bp-om/--bp-ot/... para rangos acotados; --bp-c-* para medias custom */
+/* Opcionales: --bp-om (solo mobile), --bp-ot (solo tablet); --bp-c-* para medias custom */
 ```
 
 Uso ejemplo:
@@ -163,8 +163,9 @@ Uso ejemplo:
 | `--bp-d2`             | `-d2`  | `@media (min-width: 1280px) and (max-width: 1619.98px)` | Laptop grande / 1440px. |
 | `--bp-d3`             | `-d3`  | `@media (min-width: 1620px)` | Desktop ancho. |
 | `--bp-xl`             | `-xl`  | `@media (min-width: 1920px)` | Ultra ancho / 4K inicial. |
-| `--bp-om`, `--bp-ot`, etc. | `-om`, `-ot`, ... | `@media (min-width: 768px) and (max-width: 1024.98px)` | Overrides exclusivos. |
-| `--bp-c-*`            | `-c*`  | `@media (min-width: 768px) and (max-width: 1024.98px)` | Rangos especificos por componente. |
+| `--bp-om`             | `-om`  | `@media (max-width: 767.98px)` | Overrides mobile-only. |
+| `--bp-ot`             | `-ot`  | `@media (min-width: 768px) and (max-width: 1024.98px)` | Overrides tablet-only. |
+| `--bp-c-*`            | `-c*`  | `@media (custom)` | Rangos especificos por componente. |
 
 **Estructura sugerida para los sufijos:** `[condicion][tamano][rango]`
 

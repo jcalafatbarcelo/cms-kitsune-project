@@ -202,9 +202,12 @@ consumidor de embeds/PageBuilder.
   transacción o auditoría, no se crean filas ni auditoría y se intenta limpiar
   best-effort lo escrito. Un único `media.create` audita el conjunto; el estado
   por archivo incluye fuente/breakpoint y formato, sin binarios ni claves. En
-  `updateSource`, la restauración de archivos tras rollback comprueba el lease y
-  no sobrescribe almacenamiento ajeno si el lease se perdió; en ese caso marca
-  limpieza pendiente.
+  `updateSource`, los archivos se copian a las claves nuevas dentro de la
+  transacción y las claves originales se conservan hasta el commit; tras el
+  commit se eliminan las originales con limpieza guardada por lease. Si hay
+  rollback, o falla la renovación del lease o la limpieza, las claves
+  registradas en base de datos siguen siendo legibles y se marca limpieza
+  pendiente cuando corresponda.
 - Rutas existentes de reemplazo/borrado se adaptan a fuentes; `Add file`
   permite elegir breakpoint/fuente en `content` y solo `default` en `opengraph`.
 

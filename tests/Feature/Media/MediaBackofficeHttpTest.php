@@ -672,6 +672,7 @@ test('source update and delete manage non-default sources with confirmation and 
         'breakpoint' => 't',
         'priority' => '35',
     ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.type', 'success')
         ->assertSessionHas('admin_flash.key', 'admin.media.source-updated');
 
     $source = $sm->source->fresh();
@@ -781,6 +782,22 @@ test('add file chooses content breakpoints or OpenGraph default and reports doma
     expect($og->source->key)->toBe('default')
         ->and($og->format)->toBe('gif')
         ->and($og->is_original)->toBeTrue();
+});
+
+test('source update reports a warning flash when cleanup remains pending', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $source = app(MediaManager::class)->addFile($media->id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm')->source;
+
+    $manager = Mockery::mock(MediaManager::class);
+    $manager->shouldReceive('updateSource')->once()->with($media->id, $source->id, 't')->andReturn($source);
+    $manager->shouldReceive('cleanupPending')->once()->andReturnTrue();
+    $this->app->instance(MediaManager::class, $manager);
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/sources/'.$source->id.'/update', [
+        'breakpoint' => 't',
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.type', 'warning')
+        ->assertSessionHas('admin_flash.key', 'admin.media.source-updated-with-warning');
 });
 
 test('source mutations reject identifiers from another media', function () {

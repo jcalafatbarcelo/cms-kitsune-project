@@ -114,6 +114,7 @@
     "base::admin.media.delete-source-confirm-checkbox": "I understand this action cannot be undone.",
     "base::admin.media.source-delete-confirm-required": "Confirm that you want to remove this source.",
     "base::admin.media.source-updated": "Source updated.",
+    "base::admin.media.source-updated-with-warning": "Source updated, but one or more previous files could not be removed from storage. Check the media disk and remove them manually.",
     "base::admin.media.source-deleted": "Source removed.",
     "base::admin.media.source-deleted-with-warning": "Source removed, but one or more files could not be removed from storage. Check the media disk and remove them manually.",
     "base::admin.media.alt": "Alternative text",

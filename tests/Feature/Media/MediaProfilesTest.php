@@ -4,7 +4,10 @@ use App\Models\AdminAuditEvent;
 use App\Services\Admin\AdminAuditLogger;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Template\Enums\CmsPresentation;
 use Modules\Core\Template\Models\CmsTemplate;
@@ -16,6 +19,7 @@ use Modules\Media\Models\MediaFile;
 use Modules\Media\Models\MediaSource;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaRenderData;
+use Modules\Media\Services\MediaStorage;
 use Modules\Media\Services\MediaUrlGenerator;
 use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
@@ -71,7 +75,7 @@ test('breakpoints select content sources and group formats with automatic priori
         ->and(Storage::disk('media')->exists($webp->storage_key))->toBeFalse();
 });
 
-test('source editing changes breakpoint, recalculates priority and moves stored files', function () {
+test('source editing changes breakpoint, recalculates priority and copies then cleans stored files', function () {
     $id = $this->media->id;
     $file = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
     $source = $file->source;
@@ -110,7 +114,7 @@ test('source editing changes breakpoint, recalculates priority and moves stored 
         ->and(Storage::disk('media')->exists($other->storage_key))->toBeFalse();
 });
 
-test('a failed source update audit restores the source metadata and moves its files back', function () {
+test('a failed source update audit keeps original files and cleans destination copies', function () {
     $id = $this->media->id;
     $file = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
     $source = $file->source;
@@ -132,7 +136,7 @@ test('a failed source update audit restores the source metadata and moves its fi
         ->and(AdminAuditEvent::query()->where('operation', 'media.source.update')->count())->toBe(0);
 });
 
-test('a multi-format source update restores every moved file after a mid-move failure and can be retried', function () {
+test('a multi-format source update cleans destination copies after a mid-copy failure and can be retried', function () {
     $id = $this->media->id;
     $jpg = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm');
     $webp = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
@@ -143,24 +147,36 @@ test('a multi-format source update restores every moved file after a mid-move fa
     $targetWebpKey = $this->media->public_id.'/content/t.webp';
 
     $realDisk = Storage::disk('media');
-    $moveCalls = 0;
+    $copyCalls = 0;
+    $deleted = [];
     $disk = Mockery::mock(Filesystem::class);
-    $disk->shouldReceive('move')->andReturnUsing(function (string $from, string $to) use ($realDisk, &$moveCalls) {
-        $moveCalls++;
-        if ($moveCalls === 2) {
+    $disk->shouldReceive('copy')->andReturnUsing(function (string $from, string $to) use ($realDisk, &$copyCalls) {
+        $copyCalls++;
+        if ($copyCalls === 2) {
+            $realDisk->put($to, 'partial-copy');
+
             return false;
         }
 
-        return $realDisk->move($from, $to);
+        return $realDisk->copy($from, $to);
+    });
+    $disk->shouldReceive('delete')->zeroOrMoreTimes()->andReturnUsing(function (string $key) use ($realDisk, &$deleted) {
+        $deleted[] = $key;
+
+        return $realDisk->delete($key);
     });
     Storage::set('media', $disk);
+    Log::spy();
 
     expect(fn () => $this->manager->updateSource($id, $source->id, 't'))
         ->toThrow(MediaOperationException::class, 'generic');
 
+    Log::shouldHaveReceived('warning')->with('Media storage copy failed.', ['disk' => 'media'])->once();
+
     Storage::set('media', $realDisk);
 
-    expect($moveCalls)->toBe(3)
+    expect($copyCalls)->toBe(2)
+        ->and($deleted)->toContain($targetJpgKey, $targetWebpKey)
         ->and($source->fresh()->key)->toBe('sm')
         ->and($jpg->fresh()->storage_key)->toBe($jpgKey)
         ->and($webp->fresh()->storage_key)->toBe($webpKey)
@@ -181,6 +197,103 @@ test('a multi-format source update restores every moved file after a mid-move fa
         ->and($realDisk->exists($targetWebpKey))->toBeTrue()
         ->and($realDisk->exists($jpgKey))->toBeFalse()
         ->and($realDisk->exists($webpKey))->toBeFalse();
+});
+
+test('a failed post-commit cleanup after source update keeps both files and reports pending cleanup', function () {
+    $id = $this->media->id;
+    $file = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
+    $source = $file->source;
+    $oldKey = $file->storage_key;
+    $targetKey = $this->media->public_id.'/content/t.webp';
+
+    $realDisk = Storage::disk('media');
+    $disk = Mockery::mock(Filesystem::class);
+    $disk->shouldReceive('copy')->once()->andReturnUsing(fn (string $from, string $to) => $realDisk->copy($from, $to));
+    $disk->shouldReceive('delete')->once()->andReturnFalse();
+    Storage::set('media', $disk);
+
+    $updated = $this->manager->updateSource($id, $source->id, 't');
+
+    Storage::set('media', $realDisk);
+
+    expect($updated->key)->toBe('t')
+        ->and($updated->priority)->toBe(30)
+        ->and($file->fresh()->storage_key)->toBe($targetKey)
+        ->and($this->manager->cleanupPending())->toBeTrue()
+        ->and($realDisk->exists($targetKey))->toBeTrue()
+        ->and($realDisk->exists($oldKey))->toBeTrue();
+});
+
+test('a committed source update conserves destination copies when a commit listener throws', function () {
+    $id = $this->media->id;
+    $file = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::webpUpload('sm.webp'), 'sm');
+    $source = $file->source;
+    $oldKey = $file->storage_key;
+    $targetKey = $this->media->public_id.'/content/t.webp';
+    Event::listen(TransactionCommitted::class, function () {
+        throw new RuntimeException('Commit listener failed');
+    });
+
+    expect(fn () => $this->manager->updateSource($id, $source->id, 't'))
+        ->toThrow(RuntimeException::class, 'Commit listener failed');
+
+    expect($source->fresh()->key)->toBe('t')
+        ->and($source->fresh()->priority)->toBe(30)
+        ->and($file->fresh()->storage_key)->toBe($targetKey)
+        ->and($this->manager->cleanupPending())->toBeFalse()
+        ->and(Storage::disk('media')->exists($targetKey))->toBeTrue()
+        ->and(Storage::disk('media')->exists($oldKey))->toBeFalse();
+});
+
+test('a failed copy whose destination cleanup fails marks pending cleanup in updateSource', function () {
+    $id = $this->media->id;
+    $file = $this->manager->addFile($id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm');
+    $source = $file->source;
+    $oldKey = $file->storage_key;
+    $targetKey = $this->media->public_id.'/content/t.jpg';
+
+    $realDisk = Storage::disk('media');
+    $disk = Mockery::mock(Filesystem::class);
+    $disk->shouldReceive('copy')->once()->andReturnFalse();
+    $disk->shouldReceive('delete')->twice()->andReturnFalse();
+    Storage::set('media', $disk);
+
+    expect(fn () => $this->manager->updateSource($id, $source->id, 't'))
+        ->toThrow(MediaOperationException::class, 'generic');
+
+    Storage::set('media', $realDisk);
+
+    expect($this->manager->cleanupPending())->toBeTrue()
+        ->and($source->fresh()->key)->toBe('sm')
+        ->and($file->fresh()->storage_key)->toBe($oldKey)
+        ->and($realDisk->exists($oldKey))->toBeTrue()
+        ->and($realDisk->exists($targetKey))->toBeFalse();
+});
+
+test('MediaStorage copy removes a partial destination when copying fails', function (string $mode) {
+    $disk = Mockery::mock(Filesystem::class);
+    $copy = $disk->shouldReceive('copy')->once()->with('source.webp', 'dest.webp');
+    $mode === 'throw' ? $copy->andThrow(new RuntimeException('copy failed')) : $copy->andReturnFalse();
+    $disk->shouldReceive('delete')->once()->with('dest.webp')->andReturnTrue();
+    Storage::set('media', $disk);
+    Log::spy();
+
+    expect(app(MediaStorage::class)->copy('media', 'source.webp', 'dest.webp'))->toBeFalse();
+
+    Log::shouldHaveReceived('warning')->with('Media storage copy failed.', ['disk' => 'media'])->once();
+})->with(['false', 'throw']);
+
+test('MediaStorage copy logs a keyless warning when partial destination cleanup fails', function () {
+    $disk = Mockery::mock(Filesystem::class);
+    $disk->shouldReceive('copy')->once()->andReturnFalse();
+    $disk->shouldReceive('delete')->once()->andReturnFalse();
+    Storage::set('media', $disk);
+    Log::spy();
+
+    expect(app(MediaStorage::class)->copy('media', 'source.webp', 'dest.webp'))->toBeFalse();
+
+    Log::shouldHaveReceived('warning')->with('Media storage copy failed.', ['disk' => 'media'])->once();
+    Log::shouldHaveReceived('warning')->with('Media storage copy cleanup failed.', ['disk' => 'media'])->once();
 });
 
 test('open graph supports audited file mutations without leaking disk keys', function () {

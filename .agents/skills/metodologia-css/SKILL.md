@@ -221,8 +221,9 @@ valor literal.
 | `--bp-d2` | `-d2` | `(min-width: 1280px) and (max-width: 1619.98px)` | Laptop grande / 1440px |
 | `--bp-d3` | `-d3` | `(min-width: 1620px)` | Desktop ancho |
 | `--bp-xl` | `-xl` | `(min-width: 1920px)` | Ultra ancho / 4K inicial |
-| `--bp-om`, `--bp-ot`, … | `-om`, `-ot`, … | `(min-width: 768px) and (max-width: 1024.98px)` | Overrides exclusivos |
-| `--bp-c-*` | `-c*` | `(min-width: 768px) and (max-width: 1024.98px)` | Rangos específicos por componente |
+| `--bp-om` | `-om` | `(max-width: 767.98px)` | Overrides mobile-only |
+| `--bp-ot` | `-ot` | `(min-width: 768px) and (max-width: 1024.98px)` | Overrides tablet-only |
+| `--bp-c-*` | `-c*` | `(custom)` | Rangos específicos por componente |
 
 ### Nomenclatura de sufijos responsive
 

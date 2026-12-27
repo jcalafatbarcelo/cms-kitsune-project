@@ -505,9 +505,10 @@ class MediaManager
         }
 
         return MediaLock::run($mediaId, function (MediaLock $lease) use ($mediaId, $sourceId, $newKey) {
-            $moved = [];
+            $copied = [];
+            $originals = [];
             try {
-                return DB::transaction(function () use ($mediaId, $sourceId, $newKey, $lease, &$moved) {
+                $source = DB::transaction(function () use ($mediaId, $sourceId, $newKey, $lease, &$copied, &$originals) {
                     $media = Media::query()->lockForUpdate()->findOrFail($mediaId);
                     $source = MediaSource::query()->where('media_id', $mediaId)->lockForUpdate()->findOrFail($sourceId);
                     $lease->renew();
@@ -544,10 +545,11 @@ class MediaManager
                             if ($newStorageKey === $file->storage_key) {
                                 continue;
                             }
-                            if (! $this->storage->move($file->storage_disk, $file->storage_key, $newStorageKey)) {
-                                throw new MediaOperationException(MediaOperationException::GENERIC, 'The source files could not be moved.');
+                            $copied[] = ['disk' => $file->storage_disk, 'key' => $newStorageKey];
+                            if (! $this->storage->copy($file->storage_disk, $file->storage_key, $newStorageKey)) {
+                                throw new MediaOperationException(MediaOperationException::GENERIC, 'The source files could not be copied.');
                             }
-                            $moved[] = ['disk' => $file->storage_disk, 'from' => $file->storage_key, 'to' => $newStorageKey];
+                            $originals[] = ['disk' => $file->storage_disk, 'key' => $file->storage_key];
                             $newStorageKeys[$file->id] = $newStorageKey;
                         }
                         foreach ($newStorageKeys as $fileId => $storageKey) {
@@ -566,20 +568,42 @@ class MediaManager
                     return $source;
                 });
             } catch (Throwable $exception) {
-                foreach (array_reverse($moved) as $move) {
-                    if (! $lease->tryRenew()) {
-                        $this->markCleanupPending();
+                $persisted = MediaSource::query()
+                    ->where('media_id', $mediaId)
+                    ->whereKey($sourceId)
+                    ->where('key', $newKey->value)
+                    ->exists();
 
-                        break;
-                    }
-                    if (! $this->storage->move($move['disk'], $move['to'], $move['from'])) {
-                        $this->markCleanupPending();
-                    }
+                if ($persisted) {
+                    $this->cleanupSourceFiles($originals, $lease);
+                } else {
+                    $this->cleanupSourceFiles(array_reverse($copied), $lease);
                 }
 
                 throw $exception;
             }
+
+            $this->cleanupSourceFiles($originals, $lease);
+
+            return $source;
         });
+    }
+
+    /** @param array<int, array{disk: string, key: string}> $files */
+    private function cleanupSourceFiles(array $files, MediaLock $lease): void
+    {
+        foreach ($files as $file) {
+            if (! $lease->tryRenew()) {
+                $this->markCleanupPending();
+
+                break;
+            }
+            if (! $this->storage->delete($file['disk'], $file['key'])) {
+                $this->markCleanupPending();
+
+                break;
+            }
+        }
     }
 
     public function deleteSource(int $mediaId, int $sourceId): bool

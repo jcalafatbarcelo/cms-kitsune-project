@@ -107,9 +107,13 @@ se conserva solo como metadato saneado y nunca se usa para construir la clave. E
 archivo se sirve desde el disco público; no hay controlador PHP de imagen ni ruta
 `/media`.
 
-Al cambiar el breakpoint de una fuente desde la edición, `MediaManager` mueve sus
-archivos a las nuevas claves deterministas dentro de la misma transacción lógica
-y compensa best-effort si falla la transacción, la auditoría o el movimiento.
+Al cambiar el breakpoint de una fuente desde la edición, `MediaManager` copia
+sus archivos a las nuevas claves deterministas dentro de la transacción y
+actualiza `media_files.storage_key` y la fuente; las claves originales se
+conservan intactas hasta el commit y solo entonces se eliminan con limpieza
+guardada por lease. Si falla la transacción, la auditoría o una copia, se limpian
+únicamente las copias de destino con el lease renovado y las claves originales
+registradas en base de datos siguen siendo legibles.
 
 ## Entrega pública
 
@@ -154,12 +158,14 @@ Antes de persistir se comprueba:
   (`config('media.limits.file_bytes')`);
 - límites por defecto configurables de 10 MiB y 10 archivos por Media
   (`config('media.limits.total_bytes')` y `config('media.limits.files')`),
-  comprobados en creación, adición y reemplazo antes de escribir; con esos
-  valores, el alta puede enviar el original y los
-  bloques `sources[]` en una sola petición de hasta 10 archivos y 10 MiB, por lo
-  que PHP y el proxy deben aceptar `upload_max_filesize >= 3M`,
-  `post_max_size >= 12M`, `max_file_uploads >= 11` (recomendado 20) y
-  `client_max_body_size >= 12m`;
+  comprobados en creación, adición y reemplazo antes de escribir; el alta puede
+  enviar el original y los bloques `sources[]` en una sola petición. PHP y el
+  proxy deben dimensionarse para la configuración activa:
+  `upload_max_filesize >= file_bytes`, `post_max_size` y `client_max_body_size`
+  >= `total_bytes` activo más margen multipart, y `max_file_uploads >= files + 1`
+  (recomendado 20). Con los valores por defecto (3 MiB, 10 MiB y 10 archivos)
+  equivalen a `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
+  `max_file_uploads >= 11` y `client_max_body_size >= 12m`;
 - dimensiones entre 1×1 y 5.000×5.000, con un máximo de 25 MP;
 - checksum SHA-256 calculado antes de escribir en base de datos;
 - nombre original saneado y limitado a 255 caracteres; se eliminan controles,
@@ -232,9 +238,15 @@ todas las fuentes y archivos y no emite `media.file.add`.
   `defaultPriority()` de la clave nueva.
 - `updateSource($mediaId, $sourceId, $breakpoint, $priority = null)` actualiza el
   breakpoint de una fuente no `default`, recalcula su prioridad con
-  `defaultPriority()` del nuevo breakpoint, mueve sus archivos a las nuevas
-  claves y rechaza breakpoints ya ocupados (`source-occupied`). Cualquier
-  prioridad recibida se ignora.
+  `defaultPriority()` del nuevo breakpoint, copia sus archivos a las nuevas
+  claves dentro de la transacción y elimina las originales tras el commit con
+  limpieza guardada por lease; rechaza breakpoints ya ocupados
+  (`source-occupied`). Cualquier prioridad recibida se ignora. Si falla la
+  transacción, la auditoría o una copia, se limpian solo las copias de destino
+  con el lease renovado; si se pierde el lease o falla una limpieza se marca
+  `cleanupPending` y no se borra nada más. Si `cleanupPending()` queda activo tras
+  `updateSource`, el backoffice usa un aviso (`source-updated-with-warning`) en
+  lugar del mensaje de éxito normal.
 - `deleteSource($mediaId, $sourceId)` elimina una fuente no `default` con sus
   archivos y registra `media.source.delete`.
 - `replaceFile()` / `replace()` conservan la fuente y admiten otro formato;
@@ -338,9 +350,11 @@ creación compensa todos los archivos escritos; si la limpieza best-effort falla
 se registra un aviso sin claves y puede quedar un huérfano. El reemplazo conserva
 el contenido anterior solo cuando el formato no cambia y lo restaura si falla la
 base de datos o la auditoría y la ranura mantiene la versión esperada; con otro
-formato elimina la clave nueva no publicada. La restauración y el movimiento de
-claves al cambiar un breakpoint son compensaciones locales y pueden fallar si el
-disco deja de estar disponible.
+formato elimina la clave nueva no publicada. La restauración del reemplazo y la
+copia con limpieza de claves al cambiar un breakpoint son compensaciones locales
+y pueden fallar si el disco deja de estar disponible; en `updateSource` las
+claves originales no se modifican hasta el commit y su eliminación posterior es
+best-effort con control de lease.
 
 El staging se escribe fuera de la transacción para no duplicar bytes en un
 reintento. La publicación y el registro de la fila se ejecutan dentro de la

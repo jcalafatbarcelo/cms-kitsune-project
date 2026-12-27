@@ -53,12 +53,17 @@ público se selecciona con `MEDIA_DISK` y por defecto es `media`; su raíz es
 pública se genera desde el disco y su base es `APP_URL + /storage/media`. Véase
 [Media](../developers/media.md) y [Gestión de Media](../administration/media.md).
 
-Las subidas de Media admiten hasta 10 archivos y 10 MiB por Media, con un máximo
-de 3 MiB por archivo. El alta con fuentes de art direction puede enviar el
-archivo original y los bloques `sources[]` completos en una sola petición, por lo
-que el servidor necesita `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
-`max_file_uploads >= 11` (recomendado 20) y, si hay proxy,
-`client_max_body_size >= 12m` o superior. Los detalles operativos están en
+Las subidas de Media tienen por defecto límites configurables de 3 MiB por
+archivo (`file_bytes`), 10 archivos (`files`) y 10 MiB por Media (`total_bytes`)
+mediante `config('media.limits')`. El alta con fuentes de art direction puede
+enviar el archivo original y los bloques `sources[]` completos en una sola
+petición, por lo que el servidor y el proxy deben dimensionarse para la
+configuración activa: `upload_max_filesize >= file_bytes`, `post_max_size` (y
+`client_max_body_size` si hay proxy) >= `total_bytes` más margen multipart, y
+`max_file_uploads >= files + 1` (recomendado 20). Con los valores por defecto
+equivale a `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
+`max_file_uploads >= 11` (recomendado 20) y `client_max_body_size >= 12m`. Los
+detalles operativos están en
 [Despliegue seguro](../administration/secure-deployment.md#almacenamiento-de-media).
 
 Comprobar el resultado con:
