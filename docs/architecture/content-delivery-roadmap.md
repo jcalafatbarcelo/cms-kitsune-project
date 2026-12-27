@@ -129,10 +129,11 @@ Media. No se indexan imágenes huérfanas ni contenido no público.
 > incrementos. No aprueba comportamiento ni sustituye sus Specs; cada incremento
 > requerirá su propia Spec aprobada antes de implementarse.
 
-Estado al 27 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
+Estado al 28 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
 PR #73 está integrada en `main` (`c5ef6b4`). El alta de Media con fuentes de art
-direction descrita en `docs/specs/SPEC-media-create-variants.md` (Revisión) está
-implementada: `/admin/media/new` admite el archivo original `default` y bloques
+direction descrita en `docs/specs/SPEC-media-create-variants.md` (Completada)
+está implementada, validada funcionalmente e integrada en `main` mediante la PR
+#74: `/admin/media/new` admite el archivo original `default` y bloques
 `sources[]` opcionales del perfil `content`, agrupados por breakpoint o `none`,
 con prioridad automática por breakpoint, formato derivado del MIME y una
 operación atómica con límites por defecto configurables de 10 archivos y 10 MiB
