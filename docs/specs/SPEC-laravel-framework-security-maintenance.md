@@ -1,6 +1,6 @@
 # SPEC: Mantenimiento de seguridad de Laravel Framework
 
-- **Estado:** Aprobada
+- **Estado:** Completada
 - **Perfil:** maintenance
 - **Origen de la planificación:** `composer audit --locked --abandoned=fail`
   detecta `CVE-2026-128083` (`PKSA-yxbx-3c9s-cjt9`) en la versión bloqueada de
@@ -60,6 +60,12 @@ La instalación local de `vendor` informa `v13.31.0`, mientras que el artefacto
 reproducible y auditado es `composer.lock` con `v13.39.0`. La instalación
 reproducible obligatoria debe sincronizar `vendor` con el lockfile resultante;
 la versión de `vendor` previa no constituye evidencia de entrega.
+
+**Cierre:** esta Spec quedó completada en `main` con el commit `7e87555`, que
+actualizó `laravel/framework` a `v13.40.0`, y su corrección se registró en
+`CHANGELOG.md`. El objetivo de seguridad se cumplió y quedó superado por
+mantenimientos posteriores: `v13.44.1` en `main` y `v13.48.0` en la rama
+`quality/media-hardening`, ambos con `composer audit` limpio.
 
 ## 3. Alcance
 

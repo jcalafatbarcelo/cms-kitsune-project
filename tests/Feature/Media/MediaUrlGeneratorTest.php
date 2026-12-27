@@ -1,15 +1,14 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\MediaFile;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaUrlGenerator;
+use Tests\Support\MediaDatabase;
 use Tests\Support\MediaFixtures;
 
-uses(RefreshDatabase::class);
-
 beforeEach(function () {
+    MediaDatabase::reset();
     Storage::fake('media', ['url' => 'https://cdn.example.test/storage/media']);
 });
 
@@ -84,6 +83,15 @@ test('the URL generator preserves a valid relative disk URL', function () {
 
     expect(app(MediaUrlGenerator::class)->url($file))
         ->toBe('/storage/media-relative/abc/content/default.png?v=3');
+});
+
+test('media is delivered by the public disk and never through a PHP route', function () {
+    $media = app(MediaManager::class)->create(MediaFixtures::pngUpload(), false, ['en' => ['alt' => 'A cat']]);
+    $url = app(MediaUrlGenerator::class)->url($media->files()->sole());
+    $uris = collect(app('router')->getRoutes()->getRoutes())->map(fn ($route) => $route->uri());
+
+    expect($url)->toBe('https://cdn.example.test/storage/media/'.$media->public_id.'/content/default.png?v=1')
+        ->and($uris->filter(fn (string $uri) => in_array($uri, ['media', 'media/{path}', 'storage/media/{path}'], true)))->toBeEmpty();
 });
 
 test('the URL generator follows the disk recorded on each media file', function () {

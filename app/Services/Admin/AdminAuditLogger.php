@@ -13,6 +13,7 @@ class AdminAuditLogger
         'page.create', 'page.translate', 'page.publish', 'page.unpublish', 'page.move', 'page.delete', 'page.content.save', 'page.template.change',
         'menu.create', 'menu.item.create', 'menu.item.update', 'menu.item.move', 'menu.item.remove', 'menu.home.mark', 'menu.home.unmark',
         'media.create', 'media.update', 'media.replace', 'media.delete',
+        'media.file.add', 'media.file.replace', 'media.file.delete',
     ];
 
     private const ENTITY_TYPES = ['page', 'page_translation', 'page_translation_content', 'menu', 'menu_item', 'menu_item_home', 'media'];

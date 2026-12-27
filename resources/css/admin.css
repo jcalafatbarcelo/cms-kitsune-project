@@ -349,6 +349,223 @@ a:hover { color: var(--admin-accent-strong); }
 
 .c-adminactions form { margin: 0; }
 
+.c-adminpanel {
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-radius);
+    box-shadow: var(--admin-shadow);
+    display: grid;
+    gap: .875rem;
+    padding: 1.125rem;
+}
+
+.c-adminpanel.c--danger {
+    border-color: #e7b4ae;
+}
+
+.c-adminpanel__header {
+    display: grid;
+    gap: .25rem;
+}
+
+.c-adminpanel__help {
+    color: var(--admin-muted);
+    font-size: .875rem;
+    margin: 0;
+    max-width: 70ch;
+}
+
+.c-adminpanel .c-adminform {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+}
+
+.c-adminform .c-admindropzone {
+    grid-column: 1 / -1;
+}
+
+.c-admindropzone {
+    border: 2px dashed var(--admin-border);
+    border-radius: .5rem;
+    display: grid;
+    gap: .375rem;
+    justify-items: start;
+    padding: .875rem;
+}
+
+.c-admindropzone.is-dragover {
+    background: #eff6ff;
+    border-color: var(--admin-accent);
+}
+
+.c-admindropzone:focus-within {
+    outline: 3px solid #172033;
+    outline-offset: 2px;
+}
+
+.c-admindropzone__input {
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+.c-admindropzone__hint {
+    color: var(--admin-muted);
+    font-size: .875rem;
+    margin: 0;
+}
+
+.c-admindropzone__name {
+    font-weight: 600;
+    margin: 0;
+    min-height: 1.25rem;
+}
+
+.c-adminfilelist,
+.c-adminfilelist * {
+    --c-adminfilelist-thumb: 3.5rem;
+}
+
+.c-adminfilelist {
+    display: grid;
+    gap: .75rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.c-adminfilelist__item {
+    align-items: center;
+    border: 1px solid var(--admin-border);
+    border-radius: .5rem;
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: var(--c-adminfilelist-thumb) minmax(0, 1fr);
+    padding: .75rem;
+}
+
+.c-adminfilelist__thumb img {
+    border-radius: .25rem;
+    display: block;
+    height: var(--c-adminfilelist-thumb);
+    object-fit: cover;
+    width: var(--c-adminfilelist-thumb);
+}
+
+.c-adminfilelist__identity {
+    display: grid;
+    gap: .125rem;
+    min-width: 0;
+}
+
+.c-adminfilelist__name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.c-adminfilelist__slot,
+.c-adminfilelist__meta {
+    color: var(--admin-muted);
+    font-size: .875rem;
+}
+
+.c-adminfilelist__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin: 0;
+}
+
+.c-adminfilelist__meta,
+.c-adminfilelist__actions {
+    grid-column: 1 / -1;
+}
+
+.c-adminfilelist__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.c-adminfilelist__item:has(.c-admindisclosure[open]) .c-adminfilelist__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+}
+
+@media (min-width: 900px) {
+    .c-adminfilelist__item {
+        grid-template-columns: var(--c-adminfilelist-thumb) minmax(0, 1fr) auto auto;
+    }
+
+    .c-adminfilelist__meta,
+    .c-adminfilelist__actions {
+        grid-column: auto;
+    }
+
+    .c-adminfilelist__actions {
+        justify-content: flex-end;
+    }
+}
+
+.c-adminform.c--contents {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    display: contents;
+    padding: 0;
+}
+
+.c-admindisclosure {
+    display: grid;
+    gap: .5rem;
+}
+
+.c-admindisclosure > summary {
+    align-items: center;
+    background: var(--admin-surface-muted);
+    border: 1px solid var(--admin-border);
+    border-radius: .375rem;
+    color: var(--admin-ink);
+    cursor: pointer;
+    display: inline-flex;
+    font-weight: 600;
+    gap: .375rem;
+    list-style: none;
+    padding: .375rem .75rem;
+}
+
+.c-admindisclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+.c-admindisclosure > summary:hover {
+    background: #eef2f7;
+}
+
+.c-admindisclosure[open] > summary {
+    margin-block-end: .25rem;
+}
+
+.c-admindisclosure .c-adminform {
+    border: 0;
+    box-shadow: none;
+    grid-template-columns: 1fr;
+    padding: 0;
+}
+
+.c-admindisclosure .c-adminform button,
+.c-admindisclosure .c-adminform .c-adminform__help {
+    grid-column: 1;
+    justify-self: start;
+}
+
 .c-admintabs,
 .c-admintabs * {
     --c-admintabs-gap: .5rem;

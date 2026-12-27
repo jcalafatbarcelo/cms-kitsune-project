@@ -9,9 +9,11 @@ y extensible, construido mediante **Spec Driven Development (SDD)**.
 > [!WARNING]
 > **Este repositorio se encuentra en desarrollo inicial.** Ya dispone de los
 > módulos Core, Pages, Navigation y Media, rutas públicas localizadas y un
-> backoffice protegido para gestionar Pages, Menus y Media. PageBuilder, las
-> variantes responsive/OpenGraph de Media y la gestión avanzada de usuarios
-> siguen previstos y no deben interpretarse como disponibles.
+> backoffice protegido para gestionar Pages, Menus y Media. Media implementa
+> perfiles de uso y variantes manuales, con gestión por perfil en el backoffice;
+> se documenta en [Gestión de Media](docs/administration/media.md). PageBuilder y la gestión
+> avanzada de usuarios siguen previstos y no deben interpretarse como
+> disponibles.
 
 ## Objetivos principales
 
@@ -188,9 +190,12 @@ El repositorio contiene el bootstrap ejecutable de Laravel, configuración de
 Pest, compilación frontend con Vite, auditorías automatizadas de dependencias y
 los módulos Core, Pages, Navigation y Media. El superadministrador puede
 gestionar Pages, traducciones, contenido `rich-text`, publicación, menús, ítems
-y Media desde el backoffice; la home se selecciona desde un ítem de menú. Las
-variantes responsive/OpenGraph de Media, PageBuilder y la gestión avanzada de
-usuarios se incorporarán mediante Specs concretas y aprobadas.
+y Media desde el backoffice; la home se selecciona desde un ítem de menú. Media
+implementa perfiles de uso `content`/`opengraph` y variantes manuales de contenido
+con representación pública `<picture>`; se detalla en
+[Gestión de Media](docs/administration/media.md). PageBuilder y la
+gestión avanzada de usuarios se incorporarán mediante Specs concretas y
+aprobadas.
 
 La documentación canónica se mantendrá en el repositorio. La selección de un
 portal público y la posible incorporación de una wiki asistida por IA se

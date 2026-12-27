@@ -13,6 +13,10 @@ Cada evento registra la operación, entidad e identificador, instante, actor
 histórico, origen y los campos auditables antes y después del cambio. La
 retención no tiene caducidad automática en esta versión.
 
+Las acciones de la tabla de archivos de Media registran `media.file.add`,
+`media.file.replace` y `media.file.delete`. La ruta heredada de reemplazo de
+`content/default` conserva la operación `media.replace`.
+
 ## Actor y privacidad
 
 Una operación desde el backoffice se atribuye al superadministrador con

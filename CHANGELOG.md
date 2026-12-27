@@ -8,6 +8,19 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Añadido
 
+- `MED-02` amplía Media con los perfiles `content` y `opengraph`, variantes
+  manuales `w{width}` derivadas del ancho real, varios formatos por variante con
+  dimensiones cruzadas, alta, reemplazo y baja de archivos por ranura en la
+  edición y auditoría `media.file.add`, `media.file.replace` y
+  `media.file.delete`. Incluye `MediaRenderData`, el parcial público
+  `public/media/picture.blade.php` con `<picture>`, `srcset` y `sizes`, y estilos
+  globales mobile-first en `public.css`. Endurece el listado con paginación de 25,
+  el lease configurable del lock `media:mutate:{mediaId}` con detección de
+  escritor obsoleto, staging y publicación con rename en el disco local,
+  compensación acotada a la versión esperada, limpieza posterior best-effort,
+  contrato transaccional para las mutaciones de archivo y
+  fixtures PNG válidos.
+
 - Identidad interna obligatoria para Pages mediante `name` y `name_key`, con
   unicidad Unicode portable, selectores administrativos por nombre y una capa
   visual accesible y responsive para Pages, Menus y el panel. Incluye una navbar
@@ -276,4 +289,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-06 21:47 UTC
+Fecha de última modificación: 2026-12-27 00:07 UTC

@@ -18,6 +18,17 @@ final class MediaFixtures
 
     public static function png(int $width = 1, int $height = 1): string
     {
+        $chunk = static fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $scanline = "\0".str_repeat("\x20\x60\xa0", $width);
+
+        return "\x89PNG\r\n\x1a\n"
+            .$chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 2, 0, 0, 0))
+            .$chunk('IDAT', gzcompress(str_repeat($scanline, $height)))
+            .$chunk('IEND', '');
+    }
+
+    public static function pngWithHeader(int $width, int $height): string
+    {
         $png = base64_decode(self::PNG, true);
         $png = substr_replace($png, pack('N', $width).pack('N', $height), 16, 8);
         $crc = pack('N', crc32(substr($png, 12, 17)));
