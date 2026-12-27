@@ -119,6 +119,45 @@ Media. No se indexan imágenes huérfanas ni contenido no público.
 > futura. No forma parte de `MED-01`, no añade código en este incremento y
 > requerirá su propia Spec aprobada antes de implementarse.
 
+## Planificación de los siguientes incrementos (no aprobada)
+
+> [!NOTE]
+> Esta sección recoge decisiones de planificación para los siguientes
+> incrementos. No aprueba comportamiento ni sustituye sus Specs; cada incremento
+> requerirá su propia Spec aprobada antes de implementarse.
+
+Estado al 27 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
+PR #73 está integrada en `main` (`c5ef6b4`).
+
+Orden acordado:
+
+1. **Alta de Media con variantes.** `/admin/media/new` incorporará varios
+   archivos y variantes en el mismo formulario; el alta actual solo crea
+   `content/default`. Spec propuesta en
+   `docs/specs/SPEC-media-create-variants.md` (Borrador, pendiente de
+   aprobación).
+2. **Embed de imagen en rich-text y campos tipados de Page.** Se abordará en una
+   rama nueva posterior; incluirá su propia Spec y el ADR de embeds.
+   - Tipo de embed `media.image` (nombre semántico; el render actual es
+     `<picture>`), con variantes de diseño, `EmbedType` registrado, vista Base
+     del embed, selector de Media en TinyMCE y ADR de embeds por ser Media el
+     primer consumidor. `cms-embed` es genérico para cualquier tipo de elemento,
+     no solo Media.
+   - Campos declarativos por content type (`text`, `rich-text`, `media`),
+     formulario uniforme en backoffice y selector de Media reutilizable.
+   - `system.static` editable de forma natural con campos `heading`, `message`
+     e `image` y fallback al catálogo Base, sin perder su condición de tipo de
+     sistema no seleccionable al crear Pages. Portada + texto se resolvería con
+     `hero.media` + `body.content`.
+   - Una Media inexistente o eliminada se degrada al placeholder del embed. Por
+     ahora no se bloquea el borrado de Media referenciada; mejora futura
+     anotada: registrar referencias y mostrar enlaces a las páginas o bloques
+     consumidores en pestaña nueva.
+3. **Fundación de PageBuilder** (paso 11).
+4. **Bloque SEO/OpenGraph** después de PageBuilder: `og_media_id`, selector
+   limitado a Media con perfil `opengraph`, metaetiquetas y
+   `MediaRenderData::openGraph()`.
+
 ## Dependencias de localización
 
 La secuencia principal no sustituye `LOC-02` a `LOC-08` ni altera sus estados.
