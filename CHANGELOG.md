@@ -17,8 +17,9 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
   del MIME real y la prioridad automática del breakpoint (`sm=10`, `m=20`,
   `t=30`, `d1=40`, `d2=50`, `xl=60`, `d3=70`, `nt=80`, `nm=90`, `none=100`),
   ignora cualquier prioridad enviada por el cliente, agrupa bloques del mismo
-  breakpoint, y rechaza colisiones (`slot-occupied`), dimensiones y límites de 10
-  archivos y 10 MiB por Media (3 MiB por archivo) antes de escribir, creando la
+  breakpoint, y rechaza colisiones (`slot-occupied`), dimensiones y límites por
+  defecto configurables de 10 archivos y 10 MiB por Media (3 MiB por archivo)
+  antes de escribir, creando la
   Media de forma atómica con compensación best-effort y un único evento
   `media.create`. La edición gestiona fuentes no `default`, breakpoint —con
   prioridad recalculada automáticamente— y archivos por fuente, con confirmación
@@ -329,4 +330,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-27 22:32 UTC
+Fecha de última modificación: 2026-12-27 23:21 UTC
