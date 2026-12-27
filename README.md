@@ -10,8 +10,9 @@ y extensible, construido mediante **Spec Driven Development (SDD)**.
 > **Este repositorio se encuentra en desarrollo inicial.** Ya dispone de los
 > módulos Core, Pages, Navigation y Media, rutas públicas localizadas y un
 > backoffice protegido para gestionar Pages, Menus y Media. Media implementa
-> perfiles de uso y variantes manuales, con gestión por perfil en el backoffice;
-> se documenta en [Gestión de Media](docs/administration/media.md). PageBuilder y la gestión
+> perfiles de uso y fuentes de art direction por breakpoint con prioridad, con
+> gestión por perfil en el backoffice; se documenta en
+> [Gestión de Media](docs/administration/media.md). PageBuilder y la gestión
 > avanzada de usuarios siguen previstos y no deben interpretarse como
 > disponibles.
 
@@ -191,9 +192,9 @@ Pest, compilación frontend con Vite, auditorías automatizadas de dependencias 
 los módulos Core, Pages, Navigation y Media. El superadministrador puede
 gestionar Pages, traducciones, contenido `rich-text`, publicación, menús, ítems
 y Media desde el backoffice; la home se selecciona desde un ítem de menú. Media
-implementa perfiles de uso `content`/`opengraph` y variantes manuales de contenido
-con representación pública `<picture>`; se detalla en
-[Gestión de Media](docs/administration/media.md). PageBuilder y la
+implementa perfiles de uso `content`/`opengraph` y fuentes de art direction por
+breakpoint con prioridad automática y representación pública `<picture>`; se
+detalla en [Gestión de Media](docs/administration/media.md). PageBuilder y la
 gestión avanzada de usuarios se incorporarán mediante Specs concretas y
 aprobadas.
 

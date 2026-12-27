@@ -4,10 +4,11 @@ namespace Modules\Media\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Modules\Core\Language\Models\LanguageSetting;
 use Modules\Media\Enums\MediaFormat;
 use Modules\Media\Enums\MediaProfile;
-use Modules\Media\Enums\MediaVariant;
+use Modules\Media\Enums\MediaSourceKey;
 
 class Media extends Model
 {
@@ -23,17 +24,29 @@ class Media extends Model
         return $this->hasMany(MediaTranslation::class);
     }
 
-    public function files(): HasMany
+    public function sources(): HasMany
     {
-        return $this->hasMany(MediaFile::class);
+        return $this->hasMany(MediaSource::class);
     }
 
-    public function fileFor(MediaProfile $profile, MediaVariant $variant, MediaFormat $format): ?MediaFile
+    public function files(): HasManyThrough
     {
-        return $this->files
-            ->first(fn (MediaFile $file) => $file->profile === $profile->value
-                && $file->variant_key === $variant->value
-                && $file->format === $format->value);
+        return $this->hasManyThrough(MediaFile::class, MediaSource::class, 'media_id', 'source_id', 'id', 'id');
+    }
+
+    public function sourceFor(MediaProfile $profile, MediaSourceKey $key): ?MediaSource
+    {
+        return $this->sources
+            ->first(fn (MediaSource $source) => $source->profile === $profile->value
+                && $source->key === $key->value);
+    }
+
+    public function fileFor(MediaProfile $profile, MediaSourceKey $key, MediaFormat $format): ?MediaFile
+    {
+        $source = $this->sourceFor($profile, $key);
+
+        return $source?->files
+            ?->first(fn (MediaFile $file) => $file->format === $format->value);
     }
 
     /** @return array{alt: string, title: string|null} */

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Enums\MediaProfile;
 use Modules\Media\Models\Media;
+use Modules\Media\Models\MediaFile;
+use Modules\Media\Models\MediaSource;
 use Modules\Media\Services\MediaManager;
 use Modules\Media\Services\MediaUrlGenerator;
 use Tests\Support\MediaDatabase;
@@ -40,6 +42,8 @@ test('only the superadministrator can reach the Media backoffice', function () {
     $this->post('/admin/media/'.$media->id.'/files', [])->assertRedirect('/admin/login');
     $this->post('/admin/media/'.$media->id.'/files/1/replace', [])->assertRedirect('/admin/login');
     $this->post('/admin/media/'.$media->id.'/files/1/delete')->assertRedirect('/admin/login');
+    $this->post('/admin/media/'.$media->id.'/sources/1/update', [])->assertRedirect('/admin/login');
+    $this->post('/admin/media/'.$media->id.'/sources/1/delete')->assertRedirect('/admin/login');
 
     $editor = User::factory()->create();
     $this->actingAs($editor)->get('/admin/media')->assertForbidden();
@@ -52,6 +56,8 @@ test('only the superadministrator can reach the Media backoffice', function () {
     $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files', [])->assertForbidden();
     $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files/1/replace', [])->assertForbidden();
     $this->actingAs($editor)->post('/admin/media/'.$media->id.'/files/1/delete')->assertForbidden();
+    $this->actingAs($editor)->post('/admin/media/'.$media->id.'/sources/1/update', [])->assertForbidden();
+    $this->actingAs($editor)->post('/admin/media/'.$media->id.'/sources/1/delete')->assertForbidden();
 
     $this->actingAs($admin)->get('/admin/media')
         ->assertOk()
@@ -71,7 +77,7 @@ test('the Media list generates URLs only for the requested page and preserves it
     }
 
     $this->mock(MediaUrlGenerator::class)->shouldReceive('url')->once()
-        ->withArgs(fn ($file) => $file->media_id === $oldest->id)
+        ->withArgs(fn ($file) => str_starts_with($file->storage_key, $oldest->public_id.'/'))
         ->andReturn('/oldest.png');
 
     $this->actingAs($admin)->get('/admin/media?filter=current&page=2')
@@ -92,18 +98,20 @@ test('Media mutations reject an invalid CSRF token', function () {
     foreach ([$base, $base.'/1/replace', $base.'/1/delete'] as $path) {
         $this->post($path)->assertStatus(419);
     }
+    $this->post('/admin/media/'.$media->id.'/sources/1/update', [])->assertStatus(419);
+    $this->post('/admin/media/'.$media->id.'/sources/1/delete')->assertStatus(419);
 });
 
-test('only the administrator manages file slots from the edit table', function () {
+test('only the administrator manages sources and files from the edit table', function () {
     [$admin, $media] = mediaBackofficeFixtures();
     $base = '/admin/media/'.$media->id.'/files';
     $this->actingAs(User::factory()->create());
     foreach ([$base, $base.'/1/replace', $base.'/1/delete'] as $path) {
         $this->post($path)->assertForbidden();
     }
-    $this->actingAs($admin)->post($base, ['file' => MediaFixtures::pngUpload('large.png', 8, 2), 'profile' => 'content', 'variant_key' => 'w99'])
+    $this->actingAs($admin)->post($base, ['file' => MediaFixtures::pngUpload('large.png', 8, 2), 'profile' => 'content', 'source_key' => 'sm', 'priority' => '999', 'breakpoint' => 'w99', 'variant_key' => 'w99'])
         ->assertSessionHas('admin_flash.key', 'admin.media.updated');
-    $file = $media->files()->where('variant_key', 'w8')->sole();
+    $file = $media->files()->whereHas('source', fn ($source) => $source->where('key', 'sm'))->sole();
     $this->get('/admin/media/'.$media->id.'/edit')->assertOk()
         ->assertSee('class="c-adminfilelist"', false)->assertSee('class="c-adminpanel"', false)
         ->assertSee('data-media-dropzone', false)
@@ -111,12 +119,13 @@ test('only the administrator manages file slots from the edit table', function (
         ->assertSee('Choose file')
         ->assertSee('class="c-adminform"', false)->assertSee('class="c-adminbutton"', false)
         ->assertSee('width="56" height="56"', false)
-        ->assertSee('aria-label="Replace file: large.png (w8)"', false)
-        ->assertSee('aria-label="Remove file: large.png (w8)"', false)
+        ->assertSee('aria-label="Replace file: large.png (sm)"', false)
+        ->assertSee('aria-label="Remove file: large.png (sm)"', false)
         ->assertSee('class="c-admindisclosure"', false)
-        ->assertSee('The variant is taken from the image width.', false)
-        ->assertSee('8 px')
-        ->assertSee('Add file')->assertSee('large.png')->assertSee('8×2')->assertSee('w8')->assertDontSee('name="variant_key"', false);
+        ->assertSee('Choose a profile, a breakpoint or none for content, and one file.')
+        ->assertSee('Content · sm — (max-width: 320px)')
+        ->assertSee('Priority: 10')
+        ->assertSee('Add file')->assertSee('large.png')->assertSee('8×2')->assertDontSee('name="variant_key"', false);
     $this->post($base.'/'.$file->id.'/replace', ['file' => MediaFixtures::pngUpload('changed.png', 8, 2)])->assertSessionHasNoErrors();
     $this->post($base.'/'.$file->id.'/delete')->assertSessionHasErrors('confirm_delete');
     $this->post($base.'/'.$file->id.'/delete', ['confirm_delete' => 1])
@@ -152,11 +161,11 @@ test('file slots reject identifiers from another Media and the audit filter acce
     expect($foreign->fresh())->not->toBeNull();
 });
 
-test('the Media list uses the default content file when variants and OpenGraph exist', function () {
+test('the Media list uses the default content file when sources and OpenGraph exist', function () {
     [$admin, $media] = mediaBackofficeFixtures();
     $manager = app(MediaManager::class);
     $manager->addFile($media->id, MediaProfile::OpenGraph, MediaFixtures::jpegUpload('social.jpg'));
-    $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::pngUpload('wide.png', 7, 3));
+    $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::pngUpload('wide.png', 7, 3), 'sm');
 
     $this->actingAs($admin)->get('/admin/media')->assertOk()
         ->assertSee('cat.png')->assertSee('1×1')
@@ -249,7 +258,7 @@ test('invalid uploads are rejected with a localized error and no remnants', func
         'file' => MediaFixtures::upload('icon.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
         'translations' => ['en' => ['alt' => 'Icon']],
     ])->assertRedirect('/admin/media/new')
-        ->assertSessionHasErrors('operation');
+        ->assertSessionHasErrors('file');
 
     expect(Media::query()->count())->toBe(0)
         ->and(Storage::disk('media')->allFiles())->toBe([]);
@@ -591,7 +600,7 @@ test('the media list resolves the fallback locale without N+1 language setting q
 
 test('the backoffice shows a warning instead of failing when a media URL is unavailable', function () {
     [$admin, $media] = mediaBackofficeFixtures();
-    DB::table('media_files')->where('media_id', $media->id)->update(['storage_disk' => 'missing-disk']);
+    DB::table('media_files')->whereIn('source_id', $media->sources()->pluck('id'))->update(['storage_disk' => 'missing-disk']);
 
     $this->actingAs($admin)->get('/admin/media')
         ->assertOk()
@@ -639,4 +648,153 @@ test('the backoffice reports when a media file could not be removed from storage
         ->assertRedirect('/admin/media')
         ->assertSessionHas('admin_flash.type', 'warning')
         ->assertSessionHas('admin_flash.key', 'admin.media.deleted-with-warning');
+});
+
+test('source update and delete manage non-default sources with confirmation and keep storage consistent', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $manager = app(MediaManager::class);
+    $sm = $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm');
+    $other = $manager->addFile($media->id, MediaProfile::Content, MediaFixtures::gifUpload('none.gif'), 'none', 60);
+    $sourceId = $sm->source_id;
+
+    $this->actingAs($admin)->get('/admin/media/'.$media->id.'/edit')->assertOk()
+        ->assertSee('Content · default')
+        ->assertSee('Content · sm — (max-width: 320px)')
+        ->assertSee('Content · none — no media query')
+        ->assertSee('Priority: 100')
+        ->assertDontSee('name="priority"', false)
+        ->assertSee('name="breakpoint"', false)
+        ->assertSee('name="source_key"', false)
+        ->assertSee('data-media-source-profile="opengraph"', false)
+        ->assertSee('data-media-source-profile="content"', false);
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/sources/'.$sourceId.'/update', [
+        'breakpoint' => 't',
+        'priority' => '35',
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.source-updated');
+
+    $source = $sm->source->fresh();
+    expect($source->key)->toBe('t')
+        ->and($source->priority)->toBe(30)
+        ->and($sm->fresh()->storage_key)->toBe($media->public_id.'/content/t.jpg')
+        ->and(Storage::disk('media')->exists($media->public_id.'/content/sm.jpg'))->toBeFalse()
+        ->and(Storage::disk('media')->exists($media->public_id.'/content/t.jpg'))->toBeTrue();
+
+    $this->actingAs($admin)->from('/admin/media/'.$media->id.'/edit')
+        ->post('/admin/media/'.$media->id.'/sources/'.$sourceId.'/delete')
+        ->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHasErrors('confirm_delete');
+
+    expect(MediaSource::query()->whereKey($sourceId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/sources/'.$sourceId.'/delete', ['confirm_delete' => '1'])
+        ->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.source-deleted');
+
+    expect(MediaSource::query()->whereKey($sourceId)->exists())->toBeFalse()
+        ->and(MediaFile::query()->whereKey($sm->id)->exists())->toBeFalse()
+        ->and(Storage::disk('media')->exists($media->public_id.'/content/t.jpg'))->toBeFalse()
+        ->and(MediaSource::query()->whereKey($other->source_id)->exists())->toBeTrue();
+
+    $defaultSource = $media->sources()->where('key', 'default')->sole();
+    $this->actingAs($admin)->from('/admin/media/'.$media->id.'/edit')->post('/admin/media/'.$media->id.'/sources/'.$defaultSource->id.'/update', [
+        'breakpoint' => 'sm',
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')->assertSessionHasErrors('operation');
+
+    $this->actingAs($admin)->from('/admin/media/'.$media->id.'/edit')->post('/admin/media/'.$media->id.'/sources/'.$defaultSource->id.'/delete', [
+        'confirm_delete' => '1',
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')->assertSessionHasErrors('operation');
+
+    $this->actingAs($admin)->get('/admin/audit?operation=media.source.update&entity_type=media')->assertOk()
+        ->assertSee('media.source.update');
+});
+
+test('add file chooses content breakpoints or OpenGraph default and reports domain errors', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $base = '/admin/media/'.$media->id.'/files';
+
+    $this->actingAs($admin)->post($base, [
+        'profile' => 'content',
+        'source_key' => 'm',
+        'priority' => '25',
+        'file' => MediaFixtures::jpegUpload('tablet.jpg'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.updated');
+
+    $tablet = $media->files()->whereHas('source', fn ($source) => $source->where('key', 'm'))->sole();
+    expect($tablet->source->priority)->toBe(20);
+
+    $this->actingAs($admin)->post($base, [
+        'profile' => 'content',
+        'source_key' => 'm',
+        'file' => MediaFixtures::webpUpload('tablet.webp'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.updated');
+
+    $this->actingAs($admin)->post($base, [
+        'profile' => 'content',
+        'source_key' => 'm',
+        'priority' => '26',
+        'file' => MediaFixtures::gifUpload('tablet.gif'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.updated');
+
+    expect($media->files()->where('source_id', $tablet->source_id)->count())->toBe(3)
+        ->and($tablet->source->fresh()->priority)->toBe(20);
+
+    $this->followingRedirects()->from('/admin/media/'.$media->id.'/edit')->post($base, [
+        'profile' => 'content',
+        'source_key' => 'm',
+        'priority' => '1',
+        'file' => MediaFixtures::jpegUpload('tablet-again.jpg'),
+    ])->assertOk()->assertSee('This format is already present in this source. Use Replace file.');
+
+    $this->actingAs($admin)->from('/admin/media/'.$media->id.'/edit')->post($base, [
+        'profile' => 'content',
+        'source_key' => 'default',
+        'file' => MediaFixtures::pngUpload('other.png'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHasErrors('operation');
+
+    $this->followingRedirects()->from('/admin/media/'.$media->id.'/edit')->post($base, [
+        'profile' => 'content',
+        'source_key' => 'default',
+        'file' => MediaFixtures::pngUpload('other.png'),
+    ])->assertOk()->assertSee('This format is already present in this source. Use Replace file.');
+
+    $this->actingAs($admin)->from('/admin/media/'.$media->id.'/edit')->post($base, [
+        'profile' => 'opengraph',
+        'source_key' => 'sm',
+        'file' => MediaFixtures::pngUpload('social.png'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHasErrors('operation');
+
+    $this->actingAs($admin)->post($base, [
+        'profile' => 'opengraph',
+        'source_key' => 'default',
+        'file' => MediaFixtures::gifUpload('social.gif'),
+    ])->assertRedirect('/admin/media/'.$media->id.'/edit')
+        ->assertSessionHas('admin_flash.key', 'admin.media.updated');
+
+    $og = $media->files()->whereHas('source', fn ($source) => $source->where('profile', 'opengraph'))->sole();
+    expect($og->source->key)->toBe('default')
+        ->and($og->format)->toBe('gif')
+        ->and($og->is_original)->toBeTrue();
+});
+
+test('source mutations reject identifiers from another media', function () {
+    [$admin, $media] = mediaBackofficeFixtures();
+    $other = app(MediaManager::class)->create(MediaFixtures::pngUpload('other.png'), true, []);
+    $foreign = app(MediaManager::class)->addFile($other->id, MediaProfile::Content, MediaFixtures::jpegUpload('sm.jpg'), 'sm');
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/sources/'.$foreign->source_id.'/update', [
+        'breakpoint' => 't',
+    ])->assertNotFound();
+
+    $this->actingAs($admin)->post('/admin/media/'.$media->id.'/sources/'.$foreign->source_id.'/delete', [
+        'confirm_delete' => '1',
+    ])->assertNotFound();
+
+    expect($foreign->source->fresh()->key)->toBe('sm');
 });

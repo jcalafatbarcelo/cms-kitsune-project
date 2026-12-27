@@ -15,7 +15,7 @@ final class MediaDatabase
      * @var list<string>
      */
     private const TRUNCATED = [
-        'media_files', 'media_translations', 'media',
+        'media_files', 'media_sources', 'media_translations', 'media',
         'admin_audit_events', 'users', 'sessions',
         'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens',
         'ui_catalog_overrides',

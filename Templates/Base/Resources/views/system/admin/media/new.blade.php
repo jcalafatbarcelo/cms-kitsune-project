@@ -24,7 +24,7 @@
 
         <section class="c-adminpanel">
             <header class="c-adminpanel__header">
-                <h2>{{ $text('admin.media.file') }}</h2>
+                <h2>{{ $text('admin.media.original-file') }}</h2>
                 <p class="c-adminpanel__help">{{ $text('admin.media.upload-help') }}</p>
             </header>
             <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
@@ -37,6 +37,46 @@
             <input type="hidden" name="decorative" value="0">
             <label for="decorative"><input id="decorative" name="decorative" type="checkbox" value="1" @checked(old('decorative'))> {{ $text('admin.media.decorative') }}</label>
             <p class="c-adminform__help">{{ $text('admin.media.decorative-help') }}</p>
+        </section>
+
+        <section class="c-adminpanel" data-media-sources>
+            <header class="c-adminpanel__header">
+                <h2>{{ $text('admin.media.sources') }}</h2>
+                <p class="c-adminpanel__help">{{ $text('admin.media.sources-help') }}</p>
+            </header>
+            @php($oldSources = old('sources', []))
+            @php($sourceBlocks = is_array($oldSources) && $oldSources !== [] ? array_values($oldSources) : [['breakpoint' => 'sm']])
+            @php($optionValues = array_column($sourceOptions, 'value'))
+            <div class="c-adminsource__list" data-media-source-list>
+                @foreach($sourceBlocks as $index => $block)
+                    @php($oldBreakpoint = is_array($block) && is_string($block['breakpoint'] ?? null) ? $block['breakpoint'] : 'sm')
+                    <fieldset class="c-adminfieldset" data-media-source data-source-index="{{ $index }}">
+                        <legend>{{ $text('admin.media.variant') }} <span data-source-number>{{ $loop->iteration }}</span></legend>
+                        <label for="source-{{ $index }}-breakpoint">{{ $text('admin.media.breakpoint') }}</label>
+                        <select id="source-{{ $index }}-breakpoint" name="sources[{{ $index }}][breakpoint]">
+                            @if(! in_array($oldBreakpoint, $optionValues, true))
+                                <option value="{{ $oldBreakpoint }}" selected>{{ $oldBreakpoint }}</option>
+                            @endif
+                            @foreach($sourceOptions as $option)
+                                <option value="{{ $option['value'] }}" @selected($oldBreakpoint === $option['value'])>{{ $option['value'] }}@if($option['mediaQuery'] !== null) — {{ $option['mediaQuery'] }}@else — {{ $text('admin.media.source-none') }}@endif</option>
+                            @endforeach
+                        </select>
+                        <div class="c-admindropzone" data-media-dropzone data-media-multiple-message="{{ $text('admin.media.errors.multiple-files') }}">
+                            <label class="c-adminbutton c--secondary" for="source-{{ $index }}-file">{{ $text('admin.media.choose-file') }}</label>
+                            <input class="c-admindropzone__input" id="source-{{ $index }}-file" name="sources[{{ $index }}][file]" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-media-file-input>
+                            <p class="c-admindropzone__hint">{{ $text('admin.media.dropzone-help') }}</p>
+                            <p class="c-admindropzone__name" data-media-file-name aria-live="polite"></p>
+                            <p class="c-admindropzone__error" data-media-file-error role="alert"></p>
+                        </div>
+                        <div class="c-adminactions">
+                            <button class="c-adminbutton c--danger" type="button" data-media-remove-variant hidden>{{ $text('admin.media.remove-variant') }}</button>
+                        </div>
+                    </fieldset>
+                @endforeach
+            </div>
+            <div class="c-adminactions">
+                <button class="c-adminbutton c--secondary" type="button" data-media-add-variant hidden>{{ $text('admin.media.add-variant') }}</button>
+            </div>
         </section>
 
         <section class="c-adminpanel c-admintranslations js-page-edit" data-page-edit data-active-locale="{{ $activeLocale }}">

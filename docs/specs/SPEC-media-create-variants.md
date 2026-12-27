@@ -1,331 +1,335 @@
-# SPEC: Alta de Media con variantes y formatos
+# SPEC: Alta de Media con fuentes de art direction y prioridad de formatos
 
-- **Estado:** Borrador
+- **Estado:** Revisión
 - **Perfil:** feature
-- **Origen de la planificación:** Planificación de los siguientes incrementos recogida en `docs/architecture/content-delivery-roadmap.md` y feedback de validación de MED-02 (27 de diciembre de 2026).
+- **Origen de la planificación:** Planificación de los siguientes incrementos recogida en `docs/architecture/content-delivery-roadmap.md`, feedback de validación de MED-02/MED-03 (27 de diciembre de 2026) y metodología CSS v1.0.2.
 - **Spec relacionada:** `docs/specs/SPEC-media-foundation.md`, `docs/specs/SPEC-media-profiles-and-variants.md`
 
 ## 1. Objetivo o problema
 
-Completar el alta de Media para que `/admin/media/new` permita crear una Media con
-su archivo original `content/default` y variantes y formatos de compatibilidad
-del perfil `content`, en una sola operación y con las mismas reglas de validación
-que la edición.
+Reconducir el alta de Media para que `/admin/media/new` trabaje con **fuentes de
+art direction por breakpoint** en lugar de variantes por ancho: imagen `default`
+obligatoria, bloques de fuente opcionales asociados a un breakpoint de la
+metodología CSS (o a `none`, sin breakpoint), prioridad automática por breakpoint
+y un archivo por bloque de fuente. El formato real se deriva del MIME y, dentro de una misma
+fuente, WebP se renderiza antes que JPG/PNG/GIF.
 
-Hoy el alta solo sube `content/default`; las variantes y formatos de
-compatibilidad solo pueden añadirse después desde la edición con **Add file**.
-OpenGraph queda fuera de este incremento: se añade desde la edición como en
-MED-02 y su uso SEO se retoma en el bloque de SEO. Esto obliga a subir la Media, volver a editarla y repetir el proceso por
-cada archivo que ya se tenía preparado.
+La aproximación anterior por `w{width}` no permitía asignar una media query a un
+source ni controlar qué imagen se usa para cada formato y breakpoint, y asumía
+un `sizes="100vw"` sin relación con el art direction. Este incremento sustituye
+esa semántica en el perfil `content` y deja el alta preparada para el futuro
+consumidor de embeds/PageBuilder.
 
 ## 2. Contexto y evidencia
 
-- `SPEC-media-foundation` y `SPEC-media-profiles-and-variants` están completadas.
-  `MediaManager` ya implementa:
-  - alta de `content/default` con metadatos de todos los idiomas;
-  - `addFile` para añadir archivos por perfil y variante desde la edición;
-  - variantes `w{width}` derivadas del ancho real y formatos de compatibilidad
-    sobre `default`;
-  - reglas de dimensiones compartidas, `slot-occupied`, `default-required`,
-    límites actuales de 20 archivos y 30 MiB por Media, que este incremento
-    ajusta a 10 archivos y 10 MiB;
-  - auditoría `media.create` y `media.file.add`.
-- La tabla `media_files` ya admite todas las filas necesarias; no hace falta
-  migración ni cambio de esquema.
-- `Templates/Base/Resources/views/system/admin/media/new.blade.php` tiene un
-  único campo `file` para el original.
-- `resources/js/admin/media-upload.js` admite un único archivo por zona y rechaza
-  arrastres múltiples; el alta no tiene zona para variantes ni OpenGraph.
-- `PageController`/`MediaController::store` validan el archivo único y delegan en
-  `MediaManager::create()`.
-- La documentación de administración actual indica que OpenGraph y las variantes
-  adicionales se añaden desde la edición.
-- El feedback de validación del usuario pidió poder incluir las variantes «al
-  momento» si ya se disponen de ellas.
+- `MED-01` y `MED-02` están completados e integrados en `main` (`c5ef6b4`).
+  `MediaManager` implementa alta de `content/default`, `addFile` por perfil y
+  variante `w{width}`, reemplazo, borrado, auditoría y límites.
+- `MED-03` estaba aprobada con alta conjunta de `file` + `variants[]`, pero se
+  reconduce antes de cerrarse porque el modelo de variantes por ancho no cubre
+  art direction.
+- `MediaRenderData` agrupa actualmente todos los archivos `content` por formato
+  en un único `srcset` y no emite `media` en los `<source>`.
+- La metodología CSS v1.0.2 define los breakpoints `sm`, `m`, `t`, `nm`, `nt`,
+  `d1`, `d2`, `d3` y `xl`; el proyecto no tiene PostCSS con `@custom-media`, por
+  lo que las media queries se usan con valores literales en `px`.
+- No existen todavía consumidores de Media (embeds, PageBuilder o SEO), por lo
+  que se puede reiniciar el esquema y los datos de Media sin romper referencias.
+- La tabla `admin_audit_events` conserva el historial; no tiene claves foráneas
+  hacia Media.
 
 ## 3. Alcance
 
-- Ampliar el formulario `/admin/media/new` para aceptar, en una sola petición:
-  - `file`: archivo original obligatorio para `content/default`;
-  - `variants[]`: archivos opcionales, varios, para variantes y formatos de
-    compatibilidad del perfil `content`.
-- Mantener el alta actual de metadatos (`alt` y `title` por idioma instalado) y
-  la marca decorativa; los archivos comparten esos metadatos.
-- Aplicar en el alta las reglas ya existentes de derivación de variante, formato,
-  dimensiones, duplicados y límites, de forma atómica.
-- Adaptar el componente de arrastrar y soltar para admitir varios archivos en la
-  zona de variantes, manteniendo el rechazo de múltiples archivos en la zona de
-  archivo único.
-- Mantener sin cambios el listado, la edición, `Add file`, la URL pública, los
-  perfiles y el esquema de datos.
+- Sustituir la semántica de variantes de `content` por fuentes de art direction
+  agrupadas por breakpoint (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`, `xl`)
+  y una fuente especial `none` sin breakpoint.
+- Mantener `default` como archivo original único, fallback del `<img>`, sin
+  `media`, con cualquier formato válido permitido (no se fuerza JPG).
+- Alta `/admin/media/new`:
+  - `file` original obligatorio para `default`;
+  - bloques `sources[]` opcionales, cada uno con breakpoint (o `none`) y
+    **un archivo**; la prioridad se deriva automáticamente del breakpoint;
+  - botón **Add variant** que duplica un bloque de fuente con ids/nombres
+    únicos y permite añadir otro breakpoint o repetir uno para otro formato.
+- Permitir varias fuentes para el mismo breakpoint cuando tengan formatos
+  distintos (por ejemplo WebP y JPG); rechazar repetir breakpoint + formato.
+- Formato derivado del MIME real; dentro de una fuente, orden fijo de formatos
+  `webp`, `jpg`, `png`, `gif`.
+- Prioridad por fuente: la asigna automáticamente el servidor según el
+  breakpoint, es única por Media y no se edita desde la UI; `none` se renderiza
+  siempre después de las fuentes con `media`.
+- Render público `<picture>` con `<source media="..." type="..." srcset="url">`
+  por archivo, fuentes con breakpoint ordenadas por prioridad, luego fuentes
+  `none`, y por último el `<img>` de `default`.
+- Edición: gestionar fuentes y archivos por fuente (crear/eliminar fuentes no
+  `default`, cambiar breakpoint —con prioridad recalculada automáticamente—,
+  añadir/reemplazar/eliminar archivos).
+- Reinicio de datos de Media: nueva migración que deja el esquema limpio y
+  elimina las filas existentes de Media; no hay migración de datos desde
+  `variant_key`.
+- Mantener perfiles, `opengraph`, límites actuales (10 archivos, 10 MiB por
+  Media, 3 MiB por archivo), auditoría, autorización y CSRF.
 
 ### Fuera de alcance
 
-- Redimensionado, recorte o generación automática de variantes.
+- Redimensionado, recorte o generación automática de imágenes.
+- Cadenas `srcset` con varios anchos por fuente o resolución múltiple; cada
+  source renderiza una imagen.
 - AVIF, SVG y procesamiento de imágenes.
-- Cambios en la edición de Media o en el flujo `Add file`.
-- Bloqueo de borrado por referencias o consumidores de Media.
-- Alta de archivos OpenGraph (perfil SEO) y asociación `og_media_id` en Page.
-- Cambios en Page, PageBuilder, Sitemap o SEO.
-- Subida conjunta con idiomas por archivo: los metadatos siguen siendo por Media.
+- Breakpoints personalizados (`c-*`); se difieren.
+- `sizes` complejos o layout responsive avanzado por consumidor.
+- OpenGraph en el alta y asociación `og_media_id` en Page.
+- Bloqueo de borrado por referencias o enlaces a consumidores.
+- PageBuilder, embeds, Sitemap y SEO.
+- Alta conjunta con idiomas por archivo: `alt` y `title` siguen siendo por
+  Media.
 
 ### Alcance diferido
 
-- Alta de OpenGraph y asociación SEO: se retoman en el bloque SEO posterior a
-  PageBuilder; mientras tanto OpenGraph se añade desde la edición como en MED-02.
-- Crear una Media desde un archivo ZIP o una biblioteca externa.
-- Edición masiva de metadatos por lote.
-- Bloqueo de borrado de Media referenciada con enlaces a páginas o bloques
-  consumidores: no se implementa en este incremento; una Media ausente se
-  degrada al placeholder. Queda anotado como mejora futura, alineado con el
-  roadmap, y tampoco bloqueará el primer consumidor.
-- Cualquier cambio de esquema para almacenar más metadatos por archivo.
+- Breakpoints personalizados: se retoman cuando exista una operativa sencilla
+  de definición/validación de rangos y pruebas de solapamientos.
+- Resolución múltiple (`srcset` con varios anchos) por fuente: se retoma si un
+  consumidor necesita art direction y densidad de resolución a la vez.
+- OpenGraph y asociación SEO: se retoman en el bloque SEO posterior a
+  PageBuilder.
+- Bloqueo de borrado de Media referenciada y enlaces a consumidores: mejora
+  futura cuando exista el primer consumidor.
+- Edición masiva de metadatos por lote y limpieza durable de huérfanos.
 
 ## 4. *Clash check*
 
 - **SDD inicial:** Media sigue siendo entidad reutilizable con metadatos
-  traducibles y perfiles de uso; no cambia el modelo de entidad.
-- **ADR-0001:** sin Vue, SPA ni Inertia; el alta sigue en Blade y
-  `media-upload.js` es JavaScript progresivo existente.
-- **ADR-0002:** las etiquetas nuevas del formulario viven en el catálogo Base
-  `en`; `alt` y `title` siguen siendo contenido editorial.
-- **ADR-0003:** sin migración ni cambio de motor; las operaciones usan las tablas
-  existentes.
-- **ADR-0004 y ADR-0006:** se mantiene la presentación `system.admin.media.new`
-  de Base y no se permite que datos editoriales seleccionen Blade.
-- **SPEC-media-foundation y SPEC-media-profiles-and-variants:** se reutilizan
-  sus reglas y su contrato de almacenamiento; no se modifican URLs, perfiles ni
-  variantes; los límites por Media se ajustan conforme a §5.2.
+  traducibles y perfiles de uso; se añade art direction en `content` sin cambiar
+  el modelo de entidad.
+- **ADR-0001:** sin Vue, SPA ni Inertia; alta en Blade y JavaScript progresivo
+  existente.
+- **ADR-0002:** las etiquetas nuevas viven en el catálogo Base `en`; `alt` y
+  `title` siguen siendo contenido editorial.
+- **ADR-0003:** hay migración destructiva del esquema de Media; se usará
+  Eloquent y SQLite/MySQL/MariaDB sin cambio de motor.
+- **ADR-0004 y ADR-0006:** se mantiene la presentación
+  `system.admin.media.new` de Base y no se permite que datos editoriales
+  seleccionen Blade.
+- **SPEC-media-foundation y SPEC-media-profiles-and-variants:** MED-02 queda
+  parcialmente sustituida en variantes y render público de `content`; se
+  conservan entidad, metadatos, almacenamiento, auditoría, límites y perfil
+  `opengraph`. Este incremento declara explícitamente el reemplazo.
 - **SPEC-pages-backoffice:** no se toca el contrato de embeds ni el contenido de
   Page.
-- **Roadmap de contenido:** este incremento cierra el pendiente de alta con
-  variantes; no adelanta PageBuilder ni SEO.
-- **Metodología CSS:** si se añaden estilos para las nuevas zonas o listas de
-  archivos, se carga y aplica la skill antes de editar CSS o marcado.
+- **Roadmap de contenido:** el paso 10 sigue completado para MED-02; este
+  incremento actualiza la descripción de MED-03 sin adelantar PageBuilder ni
+  SEO.
+- **Metodología CSS v1.0.2:** los breakpoints y valores literales en `px`
+  coinciden con la tabla vigente; no se usa `@custom-media` porque no hay
+  PostCSS garantizado.
 - **Seguridad de dependencias:** no se añaden dependencias Composer ni npm.
 
 ## 5. Requisitos y bloques técnicos aplicables
 
-### 5.1 Formulario de alta
+### 5.1 Dominio y breakpoints
 
-- `/admin/media/new` mantiene el panel de archivo original con un único `file`
-  obligatorio.
-- Se añade una zona opcional:
-  - **Content variants**: `variants[]`, acepta varios archivos.
-- Las dos zonas arrastran y sueltan:
-  - `file` rechaza más de un archivo con el aviso existente de archivo único;
-  - `variants[]` acepta varios archivos y muestra sus nombres;
-  - todas mantienen el selector de archivos como alternativa accesible.
-- Los campos de idioma (`alt`/`title` por idioma) y la marca decorativa se
-  mantienen; con hasta seis idiomas siguen en pestañas y a partir de siete en
-  selector con búsqueda.
-- La presentación `system.admin.media.new` conserva el superadministrador y
-  CSRF; se añaden las claves de UI necesarias en Base `en` y se exigen en
-  `TemplateManifestValidator`.
+- Fuente `default`: obligatoria, clave reservada `default`, sin `media`, con el
+  archivo original único. No se elimina; se reemplaza. Actúa como `<img>` de
+  respaldo. Cualquier formato permitido (`jpg`, `png`, `webp`, `gif`) es válido;
+  la UI puede recomendar JPG pero no lo exige.
+- Fuentes adicionales de `content`:
+  - clave de breakpoint en `sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`, `xl`,
+    con la media query literal de la metodología v1.0.2;
+  - clave especial `none`, sin `media`, para alternativas de formato;
+  - `priority` entera positiva, única por Media entre fuentes no `default`,
+    asignada automáticamente por el servidor: `sm=10`, `m=20`, `t=30`,
+    `d1=40`, `d2=50`, `xl=60`, `d3=70`, `nt=80`, `nm=90`, `none=100`; no se
+    acepta una prioridad enviada por el cliente;
+  - cada fuente puede tener una o más filas de archivo, una por formato; no se
+    admite repetir formato en la misma fuente;
+  - `default` solo admite un archivo; `opengraph` solo admite su fuente
+    `default` con un archivo.
+- El servidor deriva el formato real del MIME; no acepta formato, perfil ni
+  clave de breakpoint no permitidos. Un breakpoint del cliente fuera del
+  catálogo se rechaza.
+- Dos bloques del alta con el mismo breakpoint se agrupan en una única fuente y
+  comparten automáticamente su prioridad; sus formatos no pueden colisionar.
 
-### 5.2 Reglas de archivos
+### 5.2 Datos y migración
 
-- Todos los archivos se validan antes de escribir en disco o crear filas:
-  MIME real, extensión, tamaño, dimensiones, píxeles, nombre saneado, checksum y
-  límites de archivo.
-- **Variantes de contenido** (`variants[]`):
-  - el formato real deriva del MIME;
-  - si el ancho coincide con el del `content/default` original, el archivo se
-    trata como formato de compatibilidad de `default`;
-  - si el ancho es distinto, la clave de variante es `w{width}` derivada del
-    ancho real;
-  - todos los formatos de una misma variante deben compartir ancho y alto;
-  - un ancho y formato ya ocupados, incluido `content/default` original, se
-    rechazan con `slot-occupied`;
-  - dos variantes de distinto ancho no pueden compartir ancho, y una variante no
-    puede colisionar en ancho con `default`;
-  - `w{width}` no puede superar los límites de ancho del validador;
-  - no se acepta del cliente ninguna clave de variante ni perfil.
-- **Límites agregados:** este incremento sustituye los límites de MED-01/MED-02:
-  `media.limits.files` pasa de 20 a 10 y `media.limits.total_bytes` de 30 MiB a
-  10 MiB; `media.limits.file_bytes` se mantiene en 3 MiB por archivo. Se
-  actualizan `Modules/Media/config/media.php`, las pruebas de límites y las
-  guías. El número total de archivos (`1 + variants`) no supera
-  `media.limits.files` (10) y la suma de tamaños no supera
-  `media.limits.total_bytes` (10 MiB). Se comprueba antes de escribir.
-- **Atomicidad:**
-  - si un archivo falla validación, límites o colisiones, no se crea ninguna
-    fila (`media`, `media_translations`, `media_files`), no queda ningún archivo
-    en disco y no se registra auditoría;
-  - si falla una escritura en disco, la operación se aborta y no se crean filas
-    ni auditoría; se intenta eliminar de forma best-effort los archivos ya
-    escritos;
-  - si falla la transacción de base de datos o la auditoría, se revierten las
-    filas y se intenta eliminar de forma best-effort los archivos escritos;
-  - si esa limpieza best-effort falla, se registra un aviso sin exponer claves y
-    puede quedar un archivo huérfano: es el riesgo aceptado documentado en §6.
-- La clave de almacenamiento de cada archivo sigue siendo determinista:
-  `{publicId}/{profile}/{variant}.{format}`; la URL pública no cambia.
+- El esquema limpio mantiene `media` y `media_translations` y crea
+  `media_sources`:
+  - `media_id`, `profile`, `key` (`default`, `none` o breakpoint), `priority`;
+  - único `(media_id, profile, key)` y prioridad única por Media/profile;
+  - `media_files` referencia `source_id`, con formato, MIME, dimensiones,
+    tamaño, disco, clave, checksum, versión, nombre original y marca de archivo
+    original; único `(source_id, format)`.
+- La clave de almacenamiento sigue siendo determinista:
+  `{publicId}/{profile}/{sourceKey}.{format}`. No se construye con datos del
+  usuario sin validar.
+- **Reinicio autorizado:** la migración elimina las tablas/datos actuales de
+  Media y las recrea con el esquema nuevo; no hay backfill desde `default` ni
+  `w{width}`. Los archivos físicos de `storage/app/public/media` se limpian en
+  la validación local. Los eventos de `admin_audit_events` se conservan.
+- `down` restaura el esquema anterior vacío; no se promete recuperación de datos.
+- Se actualizan `Media`, `MediaFile`, `MediaManager`, `MediaRenderData`,
+  `MediaStorage`, `MediaUrlGenerator` y controladores afectados.
 
-### 5.3 Dominio y auditoría
+### 5.3 Alta, edición y API administrativa
 
-- La operación de creación de `MediaManager` acepta el original y las variantes
-  opcionales de contenido, y reutiliza las reglas existentes de perfiles,
-  variantes, dimensiones y capacidad sin duplicarlas.
-- `MediaManager::create()` mantiene compatibilidad para llamadas existentes con
-  el original único.
-- La creación con variantes registra un único evento `media.create` cuyo estado
-  posterior incluye todos los archivos creados; no se emiten eventos
-  `media.file.add` para los archivos del alta inicial.
-- Se conservan `media.create`, `media.update`, `media.replace`, `media.file.add`,
-  `media.file.replace`, `media.file.delete` y `media.delete` para el resto de
-  flujos.
-- El estado auditado no incluye binarios, `storage_key`, discos ni credenciales.
+- `/admin/media/new` envía `file` y `sources[]`; cada bloque aporta breakpoint y
+  un archivo; la prioridad se deriva automáticamente. La UI:
+  - mantiene default como archivo único;
+  - ofrece un bloque de variante por fuente con selector de breakpoint
+    (incluido `none`) y zona de arrastrar/soltar de un archivo, sin campo de
+    prioridad;
+  - incluye **Add variant** para duplicar el bloque con ids/nombres únicos,
+    limpiar el archivo y permitir añadir otro breakpoint o el mismo con otro
+    formato;
+  - permite eliminar bloques añadidos;
+  - conserva accesibilidad, etiquetas asociadas, foco visible, `aria-live` y
+    funcionamiento sin JavaScript para el bloque inicial.
+- Edición:
+  - muestra las fuentes y sus archivos agrupados;
+  - permite crear/eliminar fuentes no `default`, cambiar breakpoint de una
+    fuente —recalculando su prioridad automáticamente—, añadir archivos con otro
+    formato a una fuente existente y reemplazar/eliminar archivos;
+  - `default` no se puede eliminar y su archivo original se reemplaza;
+  - acciones con confirmación explícita donde ya existía.
+- Validaciones y errores localizados en Base `en`: breakpoint inválido,
+  `slot-occupied` por breakpoint+formato, dimensiones, límites, archivo
+  inválido, `default-required` y errores de compensación existentes. Cualquier
+  `priority` enviada por el cliente se ignora.
+- Atomicidad del alta: si falla un archivo, límite, colisión, escritura,
+  transacción o auditoría, no se crean filas ni auditoría y se intenta limpiar
+  best-effort lo escrito. Un único `media.create` audita el conjunto; el estado
+  por archivo incluye fuente/breakpoint y formato, sin binarios ni claves.
+- Rutas existentes de reemplazo/borrado se adaptan a fuentes; `Add file`
+  permite elegir breakpoint/fuente en `content` y solo `default` en `opengraph`.
 
-### 5.4 Validación de la petición
+### 5.4 Render público
 
-- Las reglas Laravel aceptan `variants` como array opcional de archivos; cada
-  archivo se valida después con el validador de Media.
-- Los errores se asocian a `file` o `variants` y se muestran en la pantalla de
-  alta; se conservan los valores de idioma y decorativa mediante old input.
-- Un valor no array o una clave de variante/perfil enviada por el cliente se
-  ignora o se rechaza sin afectar a la derivación del servidor.
+- `MediaRenderData::content()` devuelve `alt`, `title`, `sources` y `fallback`.
+- Orden de `sources`:
+  1. fuentes con breakpoint por `priority` ascendente;
+  2. fuentes `none` (sin `media`) al final;
+  3. dentro de cada fuente, formatos `webp`, `jpg`, `png`, `gif`.
+- Cada archivo emite un `<source>` con `media` si tiene breakpoint, `type` MIME
+  y una única URL en `srcset`; las fuentes `none` omiten `media`.
+- El `<img>` final usa la URL del archivo `default`, sus dimensiones y `alt`;
+  `title` solo si no es decorativa. Se conservan `loading` y `decoding`.
+- `openGraph()` sigue devolviendo el perfil `opengraph` sin cambios.
+- No se usa JS de cliente ni rutas PHP de imagen; las URLs siguen sirviéndose
+  desde el disco público.
 
-### 5.5 Backoffice, Views y JavaScript
+### 5.5 Entrega, compatibilidad y documentación
 
-- La pantalla de alta se organiza en paneles: archivo original, variantes de
-  contenido y Language; se mantiene el resto de la UX de Media y no se añade
-  zona OpenGraph en el alta.
-- `resources/js/admin/media-upload.js` admite zonas con varios archivos mediante
-  un atributo de configuración; conserva el rechazo de múltiples archivos en la
-  zona de archivo único y la limpieza del mensaje de error.
-- Los nombres de todos los archivos seleccionados se muestran de forma accesible
-  antes de enviar; no se permite que el formulario envíe archivos que la UI no
-  muestra.
-- No se añade un editor visual ni dependencias JavaScript nuevas.
-
-### 5.6 Entrega, compatibilidad y documentación
-
-- No hay migración de base de datos ni cambios en `composer.json` o `package.json`
-  fuera de scripts de prueba si fueran necesarios.
-- Las llamadas existentes a `MediaManager::create()` y las pruebas de MED-01/MED-02
-  siguen siendo válidas.
-- Documentación a actualizar: `docs/administration/media.md`,
-  `docs/developers/media.md`, `docs/developers/frontend-styling.md` si cambia el
-  patrón de subida, `docs/architecture/content-delivery-roadmap.md` y
-  `CHANGELOG.md`.
+- Actualizar `docs/administration/media.md`, `docs/developers/media.md`,
+  `docs/developers/frontend-styling.md`, `docs/architecture/content-delivery-roadmap.md`,
+  `docs/getting-started/installation.md` y `docs/administration/secure-deployment.md`
+  solo donde cambie el contrato operativo; actualizar `CHANGELOG.md`.
+- Mantener las exigencias de PHP/proxy ya documentadas para el alta con hasta
+  10 archivos y 10 MiB (`upload_max_filesize >= 3M`, `post_max_size >= 12M`,
+  `max_file_uploads >= 11` recomendado 20, `client_max_body_size >= 12m`).
 - `php artisan cms:template:sync` sigue siendo necesario tras cambios de
-  catálogo o presentación.
-- El alta con variantes exige que la configuración de PHP y del servidor/proxy
-  acepte el conjunto máximo: `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
-  `max_file_uploads >= 10` y, si hay proxy, `client_max_body_size >= 12m`. Los
-  12 MiB cubren los 10 MiB de datos más la sobrecarga multipart y los campos del
-  formulario; valores inferiores rechazan la petición antes de la validación de
-  Media. Debe documentarse en `docs/getting-started/installation.md` y
-  `docs/administration/secure-deployment.md` como preparación para el incremento
-  previsto, sin presentar el alta con variantes como ya disponible.
+  catálogo/presentación.
 
 ## 6. Calidad, seguridad y deuda
 
 ### Garantías obligatorias
 
-- Superadministrador y CSRF en el alta.
-- Validación en servidor de todos los archivos, derivación de variantes,
-  dimensiones, formatos, límites y colisiones; nunca se confía en valores de
-  variante o perfil enviados por el cliente.
-- Ninguna clave de almacenamiento se construye con datos del usuario.
-- Atomicidad de la creación: sin filas ni auditoría parciales; la limpieza de
-  archivos escritos es best-effort y su fallo se registra sin claves como riesgo
-  aceptado.
-- Auditoría de la creación sin binarios, claves internas ni secretos.
-- Accesibilidad del formulario y de las zonas de arrastre; foco visible, etiquetas
-  asociadas y mensajes de error anunciados.
-- Cobertura proporcional por criterio, con pruebas enfocadas antes de la suite y
-  matriz SQLite/MySQL/MariaDB cuando aplique.
+- Superadministrador y CSRF en todas las mutaciones; validación en servidor de
+  archivos, breakpoints, formatos, dimensiones, límites y asignación automática
+  de prioridad.
+- Ninguna clave de almacenamiento ni ruta se construye con datos sin validar;
+  sin CSS libre ni breakpoints fuera del catálogo.
+- Atomicidad, compensación best-effort y auditoría de la creación y mutaciones
+  por fuente.
+- Accesibilidad WCAG AA del formulario, zonas de arrastre y controles de
+  variantes, con foco visible y mensajes anunciados.
+- Pruebas enfocadas, suite afectada, JS, Pint, build, audits y matriz
+  SQLite/MySQL/MariaDB cuando aplique; el constructor debe respetar la
+  metodología CSS v1.0.2 en cualquier cambio de estilos o marcado.
 
 ### Riesgos aceptados
 
-- Si falla el disco después de escribir algún archivo, la limpieza se intenta de
-  forma best-effort y puede quedar un huérfano; se registra sin exponer la clave.
-- No se valida que una variante corresponda a un breakpoint de diseño; el ancho
-  real es la única identidad de variante, como en MED-02.
-- En errores de validación el navegador no conserva los archivos seleccionados;
-  el usuario debe volver a seleccionarlos, mientras que los metadatos sí se
-  conservan.
+- Si falla la limpieza best-effort tras un fallo de creación pueden quedar
+  archivos huérfanos; se registra sin exponer claves.
+- No se valida que el ancho/ratio de una fuente coincida con un diseño
+  concreto; el operador controla el archivo subido.
+- El reinicio de datos de Media elimina las Medias existentes; está autorizado
+  porque no hay consumidores y el entorno es de desarrollo.
+- `default` puede subirse en WebP u otro formato; la compatibilidad con
+  navegadores antiguos queda bajo responsabilidad del operador.
 
 ### Deuda técnica
 
-- La edición masiva de metadatos queda diferida a su incremento.
-- El bloqueo de borrado de Media referenciada con enlaces a consumidores queda
-  anotado como mejora futura; el primer consumidor usará el placeholder si falta
-  la Media y no bloqueará el borrado.
-- La limpieza durable de archivos huérfanos sigue diferida al consumidor y al
-  almacenamiento remoto.
+- Breakpoints personalizados (`c-*`) diferidos.
+- Resolución múltiple por fuente (`srcset` multiancho) diferida.
+- Limpieza durable de huérfanos y bloqueo de borrado referenciado diferidos al
+  consumidor/almacenamiento remoto.
+- `admin.css` mantiene un breakpoint de 900 px ajeno a la metodología; se
+  revisará en un cambio de estilos separado.
 
 ## 7. Criterios de aceptación
 
-- **CA-01:** `/admin/media/new` muestra la zona de archivo original obligatoria,
-  la zona opcional de variantes de contenido y los metadatos por idioma;
-  mantiene pestañas hasta seis idiomas y selector con búsqueda a partir de siete.
-- **CA-02:** Un alta con original, variantes de distinto ancho y formatos de
-  compatibilidad sobre el ancho del original crea todas las filas, archivos y
-  URLs esperadas, con un único evento `media.create` que incluye todos los
-  archivos y sin claves internas.
-- **CA-03:** El servidor deriva `default`/`w{width}` y el formato real de cada
-  variante; ignora cualquier variante o perfil del cliente; rechaza dimensiones
-  cruzadas, colisiones y `slot-occupied` con los códigos existentes.
-- **CA-04:** Los límites de 10 archivos y 10 MiB por Media se aplican al conjunto
-  (`original + variants`) y se rechazan antes de escribir; el límite por archivo
-  se mantiene en 3 MiB.
-- **CA-05:** Cualquier archivo inválido, límite excedido, colisión o fallo de
-  escritura/transacción/auditoría deja la base sin filas y sin eventos de
-  auditoría. La eliminación de archivos ya escritos se intenta best-effort; si la
-  limpieza también falla, se registra un aviso sin claves y puede quedar un
-  huérfano, sin que se creen filas ni auditoría.
-- **CA-06:** La zona de archivo único (original) rechaza arrastres múltiples; la
-  zona de variantes acepta varios archivos y muestra todos los nombres; los
-  errores de validación se muestran y conservan los metadatos introducidos.
-- **CA-07:** Los metadatos `alt`/`title` por idioma, la marca decorativa, las
-  reglas de `alt` obligatorio y el fallback se comportan igual que antes; la
-  creación y la edición existentes siguen funcionando sin cambios.
-- **CA-08:** Pruebas enfocadas, suite completa, matriz SQLite/MySQL/MariaDB, Pint,
-  JS, build, audits y `security-audit` pasan; documentación y changelog están
-  actualizados.
-- **CA-09:** La instalación y el despliegue documentan y exigen
-  `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 10`
-  y `client_max_body_size >= 12m` si hay proxy; una petición de alta con el
-  conjunto máximo de 10 archivos y 10 MiB no es rechazada por PHP ni por el
-  servidor antes de la validación de Media.
+- **CA-01:** `/admin/media/new` muestra default obligatorio y bloques de fuente
+  opcionales con breakpoint (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`, `xl`
+  o `none`) y archivo, sin campo de prioridad; **Add variant** duplica bloques
+  con ids/nombres únicos y los errores conservan metadatos/intención.
+- **CA-02:** Un alta con default y fuentes para breakpoints distintos, incluida
+  una fuente `none` y dos formatos en un mismo breakpoint, crea las filas y
+  archivos esperados, con un único `media.create` y sin claves internas.
+- **CA-03:** El servidor deriva formato por MIME, valida el breakpoint y asigna
+  automáticamente su prioridad; rechaza breakpoint inválido, formato repetido en
+  una fuente (`slot-occupied`), dimensiones incoherentes y límites, sin dejar
+  filas ni archivos parciales.
+- **CA-04:** El alta es atómica ante fallos de escritura, transacción o
+  auditoría; la limpieza es best-effort y un fallo de limpieza se registra sin
+  exponer claves.
+- **CA-05:** La migración deja el esquema nuevo limpio, sin backfill de Media y
+  conserva el historial de auditoría; `storage/app/public/media` puede limpiarse
+  y el sistema funciona con el esquema nuevo en SQLite/MySQL/MariaDB.
+- **CA-06:** La edición permite gestionar fuentes no `default`, breakpoints y
+  archivos por fuente, recalculando la prioridad al cambiar el breakpoint;
+  `default` no se elimina, se reemplaza, y `opengraph` mantiene su contrato.
+- **CA-07:** El render `<picture>` ordena fuentes con `media` por prioridad,
+  luego `none`, luego `<img>` de `default`; dentro de cada fuente WebP precede a
+  JPG/PNG/GIF y cada `<source>` lleva una única URL; `alt`/`title`/decorativa y
+  `loading`/`decoding` se conservan.
+- **CA-08:** Documentación, roadmap, changelog y claves de UI están actualizados
+  y no describen el modelo antiguo `variants[]`/`w{width}` como vigente.
+- **CA-09:** Pruebas enfocadas, suite completa, JS, Pint, build, composer/npm
+  audit, actionlint si aplica, matriz SQLite/MySQL/MariaDB y `security-audit`
+  pasan; las limitaciones de entorno se declaran sin marcar la Spec como
+  Completada si falta una comprobación exigible.
 
 ## 8. Trazabilidad de pruebas y documentación
 
 | Criterio | Riesgo cubierto | Nivel de prueba | Evidencia esperada | Impacto documental |
 | :--- | :--- | :--- | :--- | :--- |
-| CA-01 | Formulario incompleto o inaccesible | HTTP/componente | Zonas, campos y pestañas/selector presentes; 403/419 | `docs/administration/media.md` |
-| CA-02 | Creación incompleta o auditoría defectuosa | Integración/HTTP | Filas, archivos, URLs y un `media.create` completo sin claves internas | `docs/developers/media.md` |
-| CA-03 | Variante o formato manipulado por el cliente | Integración/HTTP | `default`/`w{width}`, colisiones y códigos de error | `docs/developers/media.md` |
-| CA-04 | Cuota excedida por el conjunto | Integración | Rechazo antes de escribir; sin filas ni archivos | `docs/administration/media.md` |
-| CA-05 | Persistencia parcial o archivo huérfano | Integración | Base y auditoría intactas; limpieza best-effort y aviso sin claves si falla | `docs/developers/media.md` |
-| CA-06 | Zona de arrastre incoherente o pérdida de datos | JS/HTTP | Pruebas JS de zonas simples/múltiples y errores de formulario | `docs/administration/media.md` |
-| CA-07 | Regresión de metadatos o creación existente | Integración/HTTP | Pruebas MED-01/MED-02 verdes y fallback intacto | `docs/administration/media.md` |
-| CA-08 | Regresión transversal | Suite/matriz/build | Gates en verde | `CHANGELOG.md`, roadmap |
-| CA-09 | Petición rechazada antes de validar por límites de PHP/proxy | Documental/HTTP | Guías con límites; petición de conjunto máximo aceptada | `docs/getting-started/installation.md`, `docs/administration/secure-deployment.md` |
+| CA-01 | Formulario incompleto o inaccesible | HTTP/componente + JS | Bloques, Add variant, ids únicos, 403/419 y old input | `docs/administration/media.md` |
+| CA-02 | Creación incompleta o auditoría defectuosa | Integración/HTTP | Filas, archivos, URL y un `media.create` completo | `docs/developers/media.md` |
+| CA-03 | Entrada manipulada o límites omitidos | Integración/HTTP | Derivación MIME, errores localizados, sin restos | `docs/administration/media.md` |
+| CA-04 | Persistencia parcial o huérfano | Integración | Rollback, compensación y aviso sin claves | `docs/developers/media.md` |
+| CA-05 | Migración destructiva o incompatible | Integración/matriz | Esquema limpio en SQLite/MySQL/MariaDB y auditoría conservada | `docs/developers/media.md`, roadmap |
+| CA-06 | Regresión de edición o `default`/OpenGraph | Integración/HTTP | Fuentes editables, `default-required`, OpenGraph intacto | `docs/administration/media.md` |
+| CA-07 | Orden incorrecto de media/formatos o caída de WebP | Componente/HTTP | HTML esperado con media, orden automático, `none`, webp antes que jpg | `docs/developers/media.md`, `frontend-styling.md` |
+| CA-08 | Documentación desincronizada | Revisión/documental | Guías, roadmap y changelog sin referencias obsoletas | `CHANGELOG.md`, roadmap |
+| CA-09 | Regresión transversal | Suite/matriz/build | Gates en verde y limitaciones declaradas | `CHANGELOG.md` |
 
 ## 9. Plan de implementación
 
-Cada fase sigue `Red -> Green -> Refactor`, con pruebas enfocadas antes de la
-suite afectada.
-
-1. Extender la operación de dominio de creación y sus pruebas de dominio con
-   original, variantes, formatos de compatibilidad, límites, colisiones,
-   compensación y fallo de limpieza (CA-02 a CA-05, CA-07).
-2. Actualizar `MediaController::store` y las reglas de petición para los nuevos
-   campos y errores, manteniendo autorización y CSRF (CA-01, CA-03 a CA-05).
-3. Adaptar la vista `system.admin.media.new` a los paneles y zonas de archivos,
-   añadir claves de UI y actualizar el manifiesto (CA-01, CA-06).
-4. Extender `media-upload.js` y sus pruebas para zonas de varios archivos,
-   manteniendo el rechazo de múltiples en zonas de archivo único (CA-06).
-5. Actualizar documentación y `CHANGELOG.md` (CA-08).
-6. Ejecutar pruebas enfocadas, suite completa, matriz SQLite/MySQL/MariaDB, Pint,
-   JS, build, audits y `security-audit` (CA-08).
+1. Reescribir y validar esta Spec; confirmar branch y precondiciones de Docker.
+2. Implementar el esquema nuevo, modelos, enums/config de breakpoints y migración
+   destructiva con pruebas de dominio/migración.
+3. Implementar `MediaManager`, almacenamiento, auditoría y render `<picture>`
+   con fuentes, prioridad automática y orden de formatos; actualizar pruebas existentes.
+4. Adaptar `MediaController`, vistas de alta/edición, claves Base,
+   `TemplateManifestValidator` y JS de bloques/arrastre.
+5. Limpiar datos locales de Media, ejecutar migraciones, `cms:template:sync` y
+   validar el flujo en local.
+6. Actualizar documentación y `CHANGELOG.md`; ejecutar gates, matriz, build y
+   auditoría independiente.
 
 ## 10. Decisiones abiertas
 
-No aplica. OpenGraph queda fuera de este incremento y se retoma en el bloque SEO.
-Los nombres de campos se fijan como `file` (original único) y `variants[]`
-(variantes de contenido múltiples); no se añade `opengraph` al alta.
+No aplica. El contrato queda cerrado: una imagen por bloque de fuente, formatos
+derivados del MIME, breakpoints de la metodología CSS v1.0.2, `none` como fuente
+sin `media`, prioridad automática por breakpoint, default sin formato forzado y
+reinicio de datos de Media.

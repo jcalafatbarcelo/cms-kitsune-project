@@ -16,12 +16,13 @@ class MediaFile extends Model
             'height' => 'integer',
             'size' => 'integer',
             'version' => 'integer',
+            'is_original' => 'boolean',
         ];
     }
 
-    public function media(): BelongsTo
+    public function source(): BelongsTo
     {
-        return $this->belongsTo(Media::class);
+        return $this->belongsTo(MediaSource::class, 'source_id');
     }
 
     public function humanSize(): string

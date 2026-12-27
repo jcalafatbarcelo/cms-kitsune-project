@@ -43,17 +43,21 @@ Esos son dos predeterminados obligatorios, uno por contexto, que pueden apuntar
 al mismo idioma o a idiomas distintos. El paquete solo distribuye el catálogo
 `en`; para instalar otro idioma hay que aportar su catálogo Core.
 
-La migración de Media crea `media`, `media_translations` y `media_files`. El
+La migración de Media crea `media`, `media_translations`, `media_sources` y
+`media_files`. La migración de reinicio de Media deja el esquema limpio y elimina
+los datos previos de Media sin backfill; conserva `admin_audit_events`. En local,
+después de migrar, se limpian los archivos de `storage/app/public/media`. El
 servidor necesita permiso de escritura en `storage/app/public/media`. El disco
 público se selecciona con `MEDIA_DISK` y por defecto es `media`; su raíz es
 `storage/app/public/media` y se expone con `php artisan storage:link`. La URL
 pública se genera desde el disco y su base es `APP_URL + /storage/media`. Véase
 [Media](../developers/media.md) y [Gestión de Media](../administration/media.md).
 
-Las subidas de Media requieren `upload_max_filesize >= 3M`. El alta actual sube
-un único archivo. El incremento previsto de alta con variantes podrá enviar
-hasta 10 archivos y 10 MiB en una sola petición; para preparar el servidor se
-necesitan `post_max_size >= 12M`, `max_file_uploads >= 10` y, si hay proxy,
+Las subidas de Media admiten hasta 10 archivos y 10 MiB por Media, con un máximo
+de 3 MiB por archivo. El alta con fuentes de art direction puede enviar el
+archivo original y los bloques `sources[]` completos en una sola petición, por lo
+que el servidor necesita `upload_max_filesize >= 3M`, `post_max_size >= 12M`,
+`max_file_uploads >= 11` (recomendado 20) y, si hay proxy,
 `client_max_body_size >= 12m` o superior. Los detalles operativos están en
 [Despliegue seguro](../administration/secure-deployment.md#almacenamiento-de-media).
 

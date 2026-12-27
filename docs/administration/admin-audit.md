@@ -14,8 +14,9 @@ histórico, origen y los campos auditables antes y después del cambio. La
 retención no tiene caducidad automática en esta versión.
 
 Las acciones de la lista de archivos de Media registran `media.file.add`,
-`media.file.replace` y `media.file.delete`. La ruta heredada de reemplazo de
-`content/default` conserva la operación `media.replace`.
+`media.file.replace` y `media.file.delete`; la actualización y eliminación de
+fuentes registran `media.source.update` y `media.source.delete`. La ruta heredada
+de reemplazo de `content/default` conserva la operación `media.replace`.
 
 ## Actor y privacidad
 
@@ -39,8 +40,9 @@ puede filtrar por operación, entidad y rango temporal. La paginación se limita
 Los datos mostrados proceden de una lista permitida: identificadores, nombre
 interno, jerarquía, idioma, slug, título, publicación, posición, etiqueta,
 referencia a Page y, para Media, `media_id`, `public_id`, `profile`,
-`variant_key`, `mime_type`, marca de decorativa, `alt`, `title`, formato,
-dimensiones, tamaño, checksum, versión y nombre original saneado. No se incluyen
+`source_key`, `priority`, `mime_type`, marca de decorativa, `alt`, `title`,
+formato, dimensiones, tamaño, checksum, versión, marca `is_original` y nombre
+original saneado. No se incluyen
 binarios, `storage_key`, rutas internas del disco ni credenciales. No se debe usar
 esta pantalla como mecanismo para investigar datos no incluidos en ese contrato.
 

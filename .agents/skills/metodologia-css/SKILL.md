@@ -1,6 +1,6 @@
 ---
 name: metodologia-css
-description: "Define, nombra y revisa clases CSS y HTML siguiendo la metodología BEM + OOCSS con namespaces (c-, __, --, is-, has-, t-, js-, a-) y breakpoints. Usar cuando haya que crear o modificar HTML/CSS, elegir nombres de clases, decidir entre variante, estado, contenido o tema, montar un componente reutilizable, ordenar el archivo CSS, usar variables CSS o trabajar con responsive y media queries; incluye los disparadores definir clases CSS, nombrar clases, metodología CSS, BEM, OOCSS, namespaces, prefijos CSS, c-, is-, has-, t-, js-, a-, variante, especificación, estado CSS, tema transversal, contenido opcional, maquetar componente, maquetación, media queries, breakpoints, @custom-media, custom media, PostCSS, sufijo responsive, orden del CSS, estructura del CSS, variables CSS, custom properties, :root, tipografías, @font-face, mobile-first, WCAG AA y escalable."
+description: "Define, nombra y revisa clases CSS y HTML siguiendo la metodología BEM + OOCSS con namespaces (c-, __, --, is-, has-, t-, js-, a-) y breakpoints. Usar cuando haya que crear o modificar HTML/CSS, elegir nombres de clases, decidir entre variante/estado/contenido/tema, montar un componente reutilizable, ordenar el archivo CSS, usar variables CSS o trabajar con responsive y media queries; incluye los disparadores definir clases CSS, nombrar clases, metodología CSS, BEM, OOCSS, namespaces, prefijos CSS, c-, is-, has-, t-, js-, a-, variante, especificación, estado CSS, tema transversal, contenido opcional, maquetar componente, maquetación, media queries, breakpoints, @custom-media, custom media, PostCSS, sufijo responsive, orden del CSS, estructura del CSS, variables CSS, custom properties, :root, tipografías, @font-face, mobile-first, WCAG AA y escalable."
 ---
 
 # Metodología CSS (BEM + OOCSS)
@@ -33,8 +33,16 @@ o ejemplos.
 Reglas de autoridad:
 
 - **Autoritativas:** las notas numeradas `docs/01.*`–`docs/08.*`.
-Las secciones siguientes son el extracto operativo de las notas numeradas; ante
+- `docs/documentacion_metodologia_css.md` es un resumen previo **no
+  autoritativo**: si discrepa con las notas numeradas, ignóralo.
+
+Las secciones siguientes son el extracto operativo de esa documentación; ante
 detalle o duda, manda `docs/`.
+
+> La fuente original del equipo está en
+> `G:\Unidades compartidas\templateOpenWeb\extras\Documents\MetodologiaCSS`.
+> Esta copia local es independiente; re-sincronízala solo si quieres incorporar
+> cambios del equipo.
 
 ## 2. Namespaces
 
@@ -120,12 +128,8 @@ Las media queries (breakpoints) de un componente o tema se colocan
 archivo. El objetivo es que todo lo que afecta a un componente o a un tema quede
 localizado en un único punto. Ordena las media de menor a mayor (mobile-first).
 
-Esta organización no cambia la especificidad, pero puede cambiar el orden de
-origen y, por tanto, qué declaración gana entre reglas de igual especificidad
-que coincidan. Conserva el orden global de componentes desde los más genéricos a
-los más específicos: por ejemplo, declara la estructura reutilizable
-`c-textofoto` antes de `c-textblock`, que concreta el formato del contenido según
-el espacio disponible.
+Esto **no altera la jerarquía ni la cascada** del CSS: el orden entre selectores
+de bloques distintos no cambia la especificidad.
 
 ## 6. Variables CSS
 
@@ -170,7 +174,7 @@ vayan por esta vía cuando sean necesarios.
   --c-ejemplo-padding: 1rem;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1025px) {
   .c-ejemplo,
   .c-ejemplo * {
     --c-ejemplo-padding: 1.5rem;   /* basta con la variable */
@@ -206,16 +210,16 @@ valor literal.
 
 | Token `@custom-media` | Sufijo | Media query | Uso recomendado |
 |-----------------------|--------|-------------|-----------------|
-| `--bp-sm` | `-sm` | `(max-width: 399px)` | Mobile muy pequeño |
+| `--bp-sm` | `-sm` | `(max-width: 320px)` | Mobile muy pequeño |
 | `--bp-m` | `-m` | `(max-width: 767px)` | Mobile general |
-| `--bp-t` | `-t` | `(min-width: 768px) and (max-width: 1023px)` | Tablet |
+| `--bp-t` | `-t` | `(min-width: 768px) and (max-width: 1024px)` | Tablet |
 | `--bp-nm` | `-nm` | `(min-width: 768px)` | No mobile |
-| `--bp-nt` | `-nt` | `(min-width: 1024px)` | No tablet (desktop base) |
-| `--bp-d1` | `-d1` | `(min-width: 1024px) and (max-width: 1359px)` | Desktop compacto |
-| `--bp-d2` | `-d2` | `(min-width: 1360px) and (max-width: 1599px)` | Laptop grande / 1440px |
-| `--bp-d3` | `-d3` | `(min-width: 1600px) and (max-width: 1919px)` | Desktop ancho |
+| `--bp-nt` | `-nt` | `(min-width: 1025px)` | No tablet (desktop base) |
+| `--bp-d1` | `-d1` | `(min-width: 1025px) and (max-width: 1279px)` | Desktop compacto |
+| `--bp-d2` | `-d2` | `(min-width: 1280px) and (max-width: 1619px)` | Laptop grande / 1440px |
+| `--bp-d3` | `-d3` | `(min-width: 1620px)` | Desktop ancho |
 | `--bp-xl` | `-xl` | `(min-width: 1920px)` | Ultra ancho / 4K inicial |
-| `--bp-om`, `--bp-ot`, … | `-om`, `-ot`, … | `(min-width: 1360px) and (max-width: 1599px)` | Overrides exclusivos |
+| `--bp-om`, `--bp-ot`, … | `-om`, `-ot`, … | `only (rango)` | Overrides exclusivos |
 | `--bp-c-*` | `-c*` | `(custom)` | Rangos específicos por componente |
 
 ### Nomenclatura de sufijos responsive
@@ -229,7 +233,7 @@ Estructura sugerida: `[condicion][tamano][rango]`
 Ejemplos:
 
 - `.c-card-nm` → aplicable a todo lo que no sea mobile (`min-width: 768px`).
-- `.c-slider-od2` → override que solo vive en `1360px`–`1599px`.
+- `.c-slider-od2` → override que solo vive en `1280px`–`1619px`.
 
 ## 8. Flujo de trabajo
 
@@ -336,7 +340,7 @@ a { color: var(--color-primario); }
 .c-ficha__text { /* Texto dentro de la ficha */ }
 
 /* Media de c-ficha, justo después de su base */
-@media (min-width: 1024px) {
+@media (min-width: 1025px) {
   .c-ficha,
   .c-ficha * {
     --c-ficha-radio: 16px;
@@ -401,15 +405,17 @@ a { color: var(--color-primario); }
 
 Antes de aplicar cambios complejos, valida:
 
-- El asset CSS compilado y cargado corresponde a la última versión.
-- La caché del navegador está limpia.
-- El error está localizado por dispositivo, navegador y media query.
+- El CSS cargado es la última versión.
+- Caché limpia (Joomla + navegador).
+- El error está localizado por dispositivo/navegador y por media query.
 - Los selectores están bien escritos y apuntan al elemento correcto (errores
   tipográficos típicos: `.c-textofoto` vs `.c-textfoto`).
 - No hay herencias inesperadas ni problemas de especificidad.
 - Si sobrescribes estilos, el selector nuevo tiene autoridad suficiente.
 
-Para un componente inicializado mediante JavaScript, comprueba primero que el
-contenedor y sus elementos se maquetan correctamente sin inicializarlo. Después,
-verifica sus dimensiones en la media query donde aparece el fallo antes de
-atribuirlo al script.
+**Caso frecuente — slider que rompe en next/prev:** suele ser un error de
+maquetación en el `media` donde falla. Comprueba que el contenedor del slider se
+muestra correctamente **incluso sin inicializar el JS** (si no, el script de
+slider no lee bien los tamaños y calcula mal las animaciones de `next`/`prev`).
+Asegura dimensiones coherentes del contenedor y de los items en el media que
+falla.

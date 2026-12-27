@@ -1,6 +1,7 @@
 # SPEC: Fundación de Media
 
 - **Estado:** Completada
+- **Sustituida parcialmente por:** `docs/specs/SPEC-media-create-variants.md`
 - **Perfil:** feature
 - **Origen de la planificación:** Conversación de planificación posterior al PR #61 y roadmap de contenido que sitúa Media antes de PageBuilder.
 - **Spec relacionada:** `docs/specs/SPEC-pages-backoffice.md`, `docs/specs/SPEC-admin-audit-foundation.md`, `docs/specs/SPEC-pages-foundation.md`

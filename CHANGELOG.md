@@ -8,20 +8,41 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Añadido
 
-- `MED-02` amplía Media con los perfiles `content` y `opengraph`, variantes
-  manuales `w{width}` derivadas del ancho real, varios formatos por variante con
-  dimensiones cruzadas, alta, reemplazo y baja de archivos por ranura en la
-  edición y auditoría `media.file.add`, `media.file.replace` y
-  `media.file.delete`. Incluye `MediaRenderData`, el parcial público
-  `public/media/picture.blade.php` con `<picture>`, `srcset` y `sizes`, y estilos
-  globales mobile-first en `public.css`. La edición y el alta se organizan en
-  paneles; las tarjetas de archivo pliegan Reemplazar y Quitar y las zonas de
-  subida admiten arrastrar y soltar. Endurece el listado con paginación de 25,
-  el lease configurable del lock `media:mutate:{mediaId}` con detección de
-  escritor obsoleto, staging y publicación con rename en el disco local,
-  compensación acotada a la versión esperada, limpieza posterior best-effort,
-  contrato transaccional para las mutaciones de archivo y
-  fixtures PNG válidos.
+- El alta de Media (`/admin/media/new`) usa fuentes de art direction por
+  breakpoint de la metodología CSS (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`,
+  `xl`) y `none` sin breakpoint, además del archivo original `default`
+  obligatorio y único. Los bloques opcionales `sources[]` llevan breakpoint y un
+  archivo, sin campo de prioridad; **Add variant** duplica bloques con ids y
+  nombres únicos y los añadidos se pueden eliminar. El servidor deriva el formato
+  del MIME real y la prioridad automática del breakpoint (`sm=10`, `m=20`,
+  `t=30`, `d1=40`, `d2=50`, `xl=60`, `d3=70`, `nt=80`, `nm=90`, `none=100`),
+  ignora cualquier prioridad enviada por el cliente, agrupa bloques del mismo
+  breakpoint, y rechaza colisiones (`slot-occupied`), dimensiones y límites de 10
+  archivos y 10 MiB por Media (3 MiB por archivo) antes de escribir, creando la
+  Media de forma atómica con compensación best-effort y un único evento
+  `media.create`. La edición gestiona fuentes no `default`, breakpoint —con
+  prioridad recalculada automáticamente— y archivos por fuente, con confirmación
+  y auditoría `media.source.update` / `media.source.delete`; `opengraph` mantiene
+  su fuente `default` con un archivo. El render público `<picture>` ordena las
+  fuentes con `media` por prioridad automática, después `none` y el `<img>` de
+  `default`, con formatos `webp`, `jpg`, `png` y `gif` dentro de cada fuente y
+  `srcset` de una sola URL. Una migración
+  destructiva reinicia el esquema de Media (`media_sources` y `media_files` con
+  `source_id`, `is_original` y clave `{publicId}/{profile}/{sourceKey}.{format}`)
+  sin backfill y conserva `admin_audit_events`.
+
+- `MED-02` amplía Media con los perfiles `content` y `opengraph`, alta,
+  reemplazo y baja de archivos por fuente en la edición y auditoría
+  `media.file.add`, `media.file.replace` y `media.file.delete`. Incluye
+  `MediaRenderData`, el parcial público `public/media/picture.blade.php` con
+  `<picture>` y estilos globales mobile-first en `public.css`. La edición y el
+  alta se organizan en paneles; las tarjetas de archivo pliegan Reemplazar y
+  Quitar y las zonas de subida admiten arrastrar y soltar. Endurece el listado
+  con paginación de 25, el lease configurable del lock
+  `media:mutate:{mediaId}` con detección de escritor obsoleto, staging y
+  publicación con rename en el disco local, compensación acotada a la versión
+  esperada, limpieza posterior best-effort, contrato transaccional para las
+  mutaciones de archivo y fixtures PNG válidos.
 
 - Identidad interna obligatoria para Pages mediante `name` y `name_key`, con
   unicidad Unicode portable, selectores administrativos por nombre y una capa
@@ -300,4 +321,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-27 00:13 UTC
+Fecha de última modificación: 2026-12-27 20:58 UTC

@@ -2,35 +2,82 @@
 
 ## Estado
 
-`Modules/Media` implementa la fundación `MED-01` y el incremento `MED-02`:
-entidades reutilizables, metadatos localizados, validación de archivos, disco
-público, autorización, auditoría y una URL de entrega estable servida por el
-servidor web. Añade los perfiles `content` y `opengraph`, variantes manuales por
-ancho real, formatos de compatibilidad por ranura, renderizado público
-`<picture>` y gestión de archivos por perfil desde el backoffice. No incluye
-procesamiento de imágenes, redimensionado, SVG, AVIF, medios privados, CDN,
-rich-text ni PageBuilder.
+`Modules/Media` implementa la fundación `MED-01`, el incremento `MED-02` y el
+alta de Media con fuentes de art direction por breakpoint (`MED-03`): entidades
+reutilizables, metadatos localizados, validación de archivos, disco público,
+autorización, auditoría y una URL de entrega estable servida por el servidor web.
+Añade los perfiles `content` y `opengraph`, fuentes `default`, `none` y los
+breakpoints de la metodología CSS, prioridad automática por breakpoint,
+renderizado público `<picture>` y gestión de fuentes y archivos desde el
+backoffice. El alta
+`/admin/media/new` admite el archivo original y bloques `sources[]` opcionales
+del perfil `content` en una operación atómica. No incluye procesamiento de
+imágenes, redimensionado, SVG, AVIF, medios privados, CDN, rich-text ni
+PageBuilder.
 
-## Dominio
+## Dominio y esquema
 
-El módulo crea tres tablas:
+El módulo crea cuatro tablas:
 
 - `media`: identidad y `public_id` ULID único de 26 caracteres en minúsculas.
 - `media_translations`: `alt` y `title` editoriales por idioma, con único
   `(media_id, language_id)`.
-- `media_files`: metadatos del archivo por ranura, con único
-  `(media_id, profile, variant_key, format)`.
+- `media_sources`: fuentes por perfil con `media_id`, `profile`, `key`
+  (`default`, `none` o breakpoint), `priority` y únicos
+  `(media_id, profile, key)` y `(media_id, profile, priority)`.
+- `media_files`: metadatos del archivo con `source_id`, `format`, `mime_type`,
+  `width`, `height`, `size`, `storage_disk`, `storage_key`, `checksum`,
+  `version`, `original_name` e `is_original`, con único `(source_id, format)`.
 
-`MED-01` crea una ranura `content/default/{format}` por Media y `MED-02`
-generaliza las ranuras sin migración: `content` con `default` o `w{width}` y
-`opengraph` con `default`. Los enums `MediaProfile`, `MediaVariant` y
-`MediaFormat` validan los valores. `MediaFormat` admite `jpg`, `png`, `webp` y
-`gif`, y deriva el MIME y la extensión desde el contenido real.
+La migración `2026_12_27_000000_reset_media_sources.php` sustituye el esquema
+anterior de Media por este esquema limpio: elimina las filas existentes de Media
+sin backfill desde las antiguas variantes por ancho y conserva
+`admin_audit_events`. Su `down` restaura el esquema anterior vacío; no recupera
+datos. Los archivos físicos de `storage/app/public/media` se limpian en la
+validación local de la migración.
 
-Los enums viven en `Modules/Media/app/Enums`; los modelos exponen
-`Media::localized($locale)`, que devuelve `alt` y `title` con fallback por campo
-al idioma predeterminado de frontend. Una Media decorativa devuelve siempre
-`alt` vacío de forma explícita.
+Los enums viven en `Modules/Media/app/Enums`:
+
+- `MediaProfile`: `content` y `opengraph`.
+- `MediaSourceKey`: `default`, los breakpoints `sm`, `m`, `t`, `nm`, `nt`,
+  `d1`, `d2`, `d3`, `xl`, y `none`. Expone `mediaQuery()`, `defaultPriority()`,
+  `isDefault()`, `isNone()` e `isBreakpoint()`.
+- `MediaFormat`: `jpg`, `png`, `webp` y `gif`, con MIME y extensiones derivados
+  del contenido real.
+
+Los modelos exponen `Media::localized($locale)`, que devuelve `alt` y `title` con
+fallback por campo al idioma predeterminado de frontend. Una Media decorativa
+devuelve siempre `alt` vacío de forma explícita. `MediaSource` agrupa los
+archivos de una fuente y `Media::files()` los resuelve mediante
+`hasManyThrough` sobre las fuentes.
+
+### Breakpoints y prioridades
+
+Las media queries literales en `px` coinciden con la metodología CSS v1.0.2; no
+se usa `@custom-media` porque el proyecto no garantiza PostCSS:
+
+| Clave | Media query | Prioridad por defecto |
+| :--- | :--- | ---: |
+| `sm` | `(max-width: 320px)` | 10 |
+| `m` | `(max-width: 767px)` | 20 |
+| `t` | `(min-width: 768px) and (max-width: 1024px)` | 30 |
+| `nm` | `(min-width: 768px)` | 90 |
+| `nt` | `(min-width: 1025px)` | 80 |
+| `d1` | `(min-width: 1025px) and (max-width: 1279px)` | 40 |
+| `d2` | `(min-width: 1280px) and (max-width: 1619px)` | 50 |
+| `d3` | `(min-width: 1620px)` | 70 |
+| `xl` | `(min-width: 1920px)` | 60 |
+| `none` | sin `media` | 100 |
+
+`default` no tiene prioridad (`null`). Las fuentes distintas de `default` usan
+una prioridad entera positiva única por Media y perfil, asignada automáticamente
+por el servidor desde `MediaSourceKey::defaultPriority()`. Cualquier `priority`
+enviada por el cliente se ignora. Cada fuente puede tener una o más filas de
+archivo, una por formato; no se admite repetir formato en la misma fuente. Dos
+bloques del alta con el mismo breakpoint se agrupan en una única fuente y
+comparten automáticamente su prioridad; sus formatos no pueden colisionar.
+`default` solo admite un archivo y `opengraph` solo admite su fuente `default`
+con un archivo.
 
 ## Almacenamiento
 
@@ -44,24 +91,30 @@ El disco público `media` se define en `config/filesystems.php`:
 
 `Modules/Media/config/media.php` define el disco, los límites y los formatos
 admitidos. Cada disco debe declarar su propia `url`; no hay URL de respaldo
-global. `media_files.storage_disk` registra el disco efectivo de cada archivo: `MEDIA_DISK` solo selecciona el disco de las escrituras
-nuevas. La generación de URL y el borrado resuelven el disco desde la fila. Las
-claves de almacenamiento son deterministas:
+global. `media_files.storage_disk` registra el disco efectivo de cada archivo:
+`MEDIA_DISK` solo selecciona el disco de las escrituras nuevas. La generación de
+URL y el borrado resuelven el disco desde la fila. Las claves de almacenamiento
+son deterministas:
 
 ```text
-{publicId}/{profile}/{variantKey}.{format}
+{publicId}/{profile}/{sourceKey}.{format}
 ```
 
-El nombre original se conserva solo como metadato saneado. Nunca se usa el
-nombre ni la ruta enviados por el usuario para construir la clave. El archivo se
-sirve desde el disco público; no hay controlador PHP de imagen ni ruta `/media`.
+`sourceKey` es siempre una clave validada de `MediaSourceKey`. El nombre original
+se conserva solo como metadato saneado y nunca se usa para construir la clave. El
+archivo se sirve desde el disco público; no hay controlador PHP de imagen ni ruta
+`/media`.
+
+Al cambiar el breakpoint de una fuente desde la edición, `MediaManager` mueve sus
+archivos a las nuevas claves deterministas dentro de la misma transacción lógica
+y compensa best-effort si falla la transacción, la auditoría o el movimiento.
 
 ## Entrega pública
 
 `MediaUrlGenerator` genera la URL desde el disco registrado:
 
 ```text
-/storage/media/{mediaPublicId}/{profile}/{variantKey}.{format}?v={version}
+/storage/media/{mediaPublicId}/{profile}/{sourceKey}.{format}?v={version}
 ```
 
 La ruta completa depende de la `url` del disco (`APP_URL + /storage/media` por
@@ -73,20 +126,19 @@ cabeceras de imagen ni mantiene una ruta PHP de entrega. El despliegue debe
 configurar `Content-Type`, caché, `X-Content-Type-Options: nosniff` y respuesta
 `404` para archivos inexistentes.
 
-Reemplazar un archivo conserva `public_id`, perfil y variante. Con el mismo
-formato mantiene clave, ruta y URL, y cambia `checksum`, `version` y
-`updated_at`. Con otro formato permitido genera una clave y URL nuevas, actualiza
-`format` y elimina el archivo anterior tras el éxito. En ambos casos incrementa
-`version` e invalida caché con `?v`. El reemplazo usa siempre el disco registrado;
-si `MEDIA_DISK` cambia, conserva host y ruta del disco original. Antes de escribir
-se valida la capacidad. La escritura usa staging: los bytes nuevos se publican
-en la clave definitiva solo cuando la fila bloqueada conserva la versión y la
-clave leídas al inicio. Si falla la escritura, la base de datos o la auditoría,
+Reemplazar un archivo conserva `public_id`, perfil y fuente. Con el mismo formato
+mantiene clave, ruta y URL, y cambia `checksum`, `version` y `updated_at`. Con
+otro formato permitido genera una clave y URL nuevas dentro de la misma fuente,
+actualiza `format` y elimina el archivo anterior tras el éxito, siempre que el
+formato destino no esté ocupado en la fuente. En ambos casos incrementa `version`
+e invalida caché con `?v`. El reemplazo usa siempre el disco registrado; si
+`MEDIA_DISK` cambia, conserva host y ruta del disco original. Antes de escribir se
+valida la capacidad. La escritura usa staging: los bytes nuevos se publican en la
+clave definitiva solo cuando la fila bloqueada conserva la versión, la clave y la
+fuente leídas al inicio. Si falla la escritura, la base de datos o la auditoría,
 se restaura el contenido anterior únicamente si la ranura sigue apuntando a esa
-versión; si la Media o la ranura desaparecieron, no se recrean archivos. La ruta
-heredada `admin.media.replace` opera sobre `content/default` y, si hay varios
-formatos en esa ranura, elige de forma estable la fila de menor `id`, que es el
-archivo original.
+versión; si la Media o el archivo desaparecieron, no se recrean archivos. La ruta
+heredada `admin.media.replace` opera sobre el archivo `content/default`.
 
 ## Validación de archivos
 
@@ -97,10 +149,11 @@ Antes de persistir se comprueba:
   archivo sin extensión se acepta y se almacena con la extensión derivada;
 - imagen interpretable mediante `getimagesize` y MIME coincidente;
 - tamaño máximo de 3 MiB por archivo;
-- tamaño total de 10 MiB y 10 archivos por Media, comprobados en creación y
-  reemplazo; el incremento previsto de alta con variantes podrá enviar hasta 10
-  archivos y 10 MiB en una sola petición, por lo que PHP y el proxy deberán
-  aceptar `post_max_size >= 12M`, `max_file_uploads >= 10` y
+- tamaño total de 10 MiB y 10 archivos por Media, comprobados en creación,
+  adición y reemplazo antes de escribir; el alta puede enviar el original y los
+  bloques `sources[]` en una sola petición de hasta 10 archivos y 10 MiB, por lo
+  que PHP y el proxy deben aceptar `upload_max_filesize >= 3M`,
+  `post_max_size >= 12M`, `max_file_uploads >= 11` (recomendado 20) y
   `client_max_body_size >= 12m`;
 - dimensiones entre 1×1 y 5.000×5.000, con un máximo de 25 MP;
 - checksum SHA-256 calculado antes de escribir en base de datos;
@@ -109,8 +162,11 @@ Antes de persistir se comprueba:
   variación.
 
 Se rechazan SVG, HTML, ejecutables, archivos no interpretables, MIME o extensión
-incoherentes y límites excedidos. La imagen no se decodifica, recodifica ni se
-eliminan sus metadatos EXIF; es un riesgo aceptado y documentado en la Spec.
+incoherentes, breakpoints fuera del catálogo, formatos repetidos en una fuente y
+límites excedidos. No se valida que el ancho o ratio de una fuente coincida con
+un diseño concreto: el operador controla el archivo. La imagen no se decodifica,
+recodifica ni se eliminan sus metadatos EXIF; es un riesgo aceptado y documentado
+en la Spec.
 
 ## Metadatos y accesibilidad
 
@@ -119,57 +175,92 @@ es decorativa, la traducción del idioma predeterminado de frontend debe tener
 `alt` no vacío. Un `alt` formado solo por espacios, separadores, formatos
 invisibles o rellenos Default_Ignorable se considera vacío. Si es decorativa,
 todas las traducciones deben tener `alt` vacío y la representación devuelve
-`alt=""`. El fallback es por campo:
-un `title` ausente usa el del idioma predeterminado aunque exista `alt`
-localizado.
+`alt=""`. El fallback es por campo: un `title` ausente usa el del idioma
+predeterminado aunque exista `alt` localizado.
 
 Los valores rechazan HTML, controles C0/C1, controles de formato Unicode
 peligrosos (bidi, aislamientos, separadores de línea, BOM, guion suave, tags y
-otros invisibles), UTF-8 inválido y longitudes superiores a 255. La política
-evita texto invisible o suplantación visual; se conservan ZWJ (U+200D) y los
-selectores de variación (U+FE00–FE0F y U+E0100–E01EF). No se crean traducciones
-automáticas ni stubs.
+otros invisibles), UTF-8 inválido y longitudes superiores a 255. La política evita
+texto invisible o suplantación visual; se conservan ZWJ (U+200D) y los selectores
+de variación (U+FE00–FE0F y U+E0100–E01EF). No se crean traducciones automáticas
+ni stubs.
 
-## Perfiles y variantes
+## Perfiles, fuentes y alta
 
-`MediaProfile` declara los perfiles `content` y `opengraph`. En `content`, el
-archivo original vive en `default` y cada archivo adicional se identifica por el
-ancho real de píxel del archivo validado con la clave `w{width}`; no existe un
-catálogo cerrado de anchos ni un ancho objetivo que el archivo deba cumplir. Si
-el ancho coincide con `default`, el archivo se registra como formato de
-compatibilidad de la misma ranura. `opengraph` solo admite `default` y es
-opcional.
+`MediaProfile` declara los perfiles `content` y `opengraph`. En `content`, la
+fuente `default` contiene el archivo original único y actúa como respaldo del
+`<img>` sin `media`; admite cualquier formato permitido. Las fuentes adicionales
+usan un breakpoint de `MediaSourceKey` o `none` (sin media query) y reciben
+automáticamente su prioridad positiva única. `opengraph` solo admite su fuente
+`default` con un archivo y es opcional.
 
-La clave de ranura sigue siendo `(media_id, profile, variant_key, format)` y no
-requiere migración. Todos los formatos de una variante comparten ancho y alto.
-Añadir un ancho y formato ya ocupados se rechaza con la clave
-`slot-occupied`; un reemplazo conserva perfil y variante, admite otro formato,
-mantiene la clave con el mismo formato y elimina el archivo anterior tras el
-éxito con otro formato. `content/default` no se puede eliminar. Los límites de 10
-archivos y 10 MiB cuentan todos los perfiles y variantes y se validan antes de
-escribir.
+`MediaManager::create($upload, $isDecorative, $translations, $sourceBlocks = [])`
+crea la Media con el archivo original y bloques opcionales
+`['breakpoint' => ..., 'file' => UploadedFile]`. El servidor deriva el formato
+del MIME real, ignora formato, perfil, prioridad y claves no permitidas, asigna
+la prioridad desde el breakpoint y valida breakpoint, agrupación y colisiones
+antes de escribir:
+
+- `invalid-breakpoint`: breakpoint fuera del catálogo o `default` en `sources`;
+- `slot-occupied`: formato ya presente en la fuente;
+- `invalid-sources` / `invalid-file` / `dimensions` / `too-large` /
+  `limit-exceeded`: estructura, archivo, dimensiones, límite por archivo o
+  límite agregado de 10 archivos y 10 MiB.
+
+La creación es atómica: un archivo inválido, un límite excedido o una colisión
+no crea filas, archivos ni auditoría. Los archivos se escriben fuera de la
+transacción y, si falla la escritura, la base de datos o la auditoría, se
+revierten las filas y se intenta eliminar best-effort lo ya escrito. Si esa
+limpieza falla se registra un aviso sin claves y puede quedar un huérfano como
+riesgo aceptado. El alta registra un único evento `media.create` que incluye
+todas las fuentes y archivos y no emite `media.file.add`.
+
+### Edición de fuentes y archivos
+
+- `addFile($mediaId, $profile, $upload, $breakpoint = null, $priority = null)`
+  añade un archivo a la fuente existente o crea la fuente si no existe. En
+  `content` exige un breakpoint o `none`; `default` no admite un segundo archivo.
+  En `opengraph` solo admite `default` y un único archivo. Ignora cualquier
+  prioridad recibida: conserva la de la fuente existente o usa
+  `defaultPriority()` de la clave nueva.
+- `updateSource($mediaId, $sourceId, $breakpoint, $priority = null)` actualiza el
+  breakpoint de una fuente no `default`, recalcula su prioridad con
+  `defaultPriority()` del nuevo breakpoint, mueve sus archivos a las nuevas
+  claves y rechaza breakpoints ya ocupados (`source-occupied`). Cualquier
+  prioridad recibida se ignora.
+- `deleteSource($mediaId, $sourceId)` elimina una fuente no `default` con sus
+  archivos y registra `media.source.delete`.
+- `replaceFile()` / `replace()` conservan la fuente y admiten otro formato;
+  `deleteFile()` rechaza `content/default` con `default-required`.
+- Al borrar el último archivo de una fuente no `default` de `content`, o de la
+  fuente `default` de `opengraph`, la fuente vacía se elimina. La fuente
+  `content/default` nunca se elimina ni cambia de fuente: solo se reemplaza su
+  archivo original. La fuente `opengraph/default` puede volver a crearse
+  añadiendo un archivo con `addFile()`.
 
 ## Representación pública
 
 `MediaRenderData` resuelve los datos sin que la vista consulte modelos ni
 `Storage`:
 
-- `content($media, $locale, $defaultLocale)` devuelve `alt`, `title`, un
-  `<source>` por formato disponible y el formato de respaldo con `src`, `srcset`,
-  `width` y `height`. El respaldo se elige solo entre los formatos presentes en
-  `content/default`, en orden `jpg`, `png`, `gif`, `webp`; un formato que solo
-  existe en variantes menores se emite como `<source>`. Sin archivos de
-  `content` devuelve `null`.
-- `openGraph($media)` devuelve `url`, `type`, `width`, `height` y `alt` del perfil
-  `opengraph`, o `null`.
+- `content($media, $locale, $defaultLocale)` devuelve `alt`, `title`, `sources`
+  y `fallback`. `sources` ordena primero las fuentes con breakpoint por
+  `priority` ascendente, después la fuente `none` (sin `media`), y dentro de cada
+  fuente los formatos `webp`, `jpg`, `png`, `gif`. Cada entrada tiene `key`,
+  `media` (nullable), `format`, `type` MIME y `srcset` con una única URL.
+  `fallback` contiene `src`, `width` y `height` del archivo `default`. Sin
+  archivo `default` de `content` devuelve `null`.
+- `openGraph($media)` devuelve `url`, `type`, `width`, `height` y `alt` del
+  archivo de la fuente `default` del perfil `opengraph`, o `null`.
 
 `Templates/Base/Resources/views/public/media/picture.blade.php` emite `<picture>`
-cuando hay archivos de `content`; sin ellos no renderiza nada. Incluye `srcset`
-por ancho y un único array `$options` con `sizes` (`100vw` por defecto),
-`loading` (`lazy` por defecto; `eager` o ausente) y `decoding` (`async` por
-defecto), además de `width`/`height` del archivo `default` de respaldo para
-evitar saltos de layout. No lee `loading`, `sizes` ni `decoding` sueltos del
-template padre. Una Media decorativa emite `alt=""` y no emite `title`. Si el
+cuando hay archivo `default` de `content`; sin él no renderiza nada. Cada
+`<source>` incluye `media` solo si la fuente tiene breakpoint, `type` y una única
+URL en `srcset`; no emite `sizes` ni `srcset` en el `<img>`. El `<img>` final usa
+la URL del archivo `default`, sus dimensiones y `alt`, y acepta un único array
+`$options` con `loading` (`lazy` por defecto; `eager` o ausencia para omitirlo) y
+`decoding` (`async` por defecto). No lee `loading`, `decoding` ni `sizes` sueltos
+del template padre. Una Media decorativa emite `alt=""` y no emite `title`. Si el
 disco no expone una URL se propaga la excepción controlada y no se inventa una
 ruta. Los estilos son globales en `resources/css/public.css`: `picture` ocupa el
 ancho del contenedor y la imagen lo cubre con `object-fit: cover`;
@@ -178,10 +269,10 @@ propias de Media.
 
 ## Concurrencia
 
-`replace()`, `replaceFile()`, `addFile()`, `deleteFile()` y `delete()`
-deserializan sus mutaciones con el lock de caché `media:mutate:{mediaId}`.
-`create()` no usa ese lock porque la fila todavía no existe y el `public_id` se
-genera en la operación.
+`replace()`, `replaceFile()`, `addFile()`, `updateSource()`, `deleteSource()`,
+`deleteFile()` y `delete()` deserializan sus mutaciones con el lock de caché
+`media:mutate:{mediaId}`. `create()` no usa ese lock porque la fila todavía no
+existe y el `public_id` se genera en la operación.
 `media.locks.ttl` configura su duración (60 segundos por defecto; el TTL efectivo
 nunca es inferior a 2 segundos) y `media.locks.wait` la espera máxima para
 adquirirlo (5 segundos).
@@ -210,36 +301,39 @@ El flujo de un reemplazo es:
    ranura sigue apuntando a la versión y clave esperadas; si la Media o la ranura
    desaparecieron, no recrea archivos.
 4. La limpieza posterior al commit —borrar el archivo anterior tras un cambio de
-   formato o los archivos de una Media eliminada— es best-effort. Nunca convierte
-   una mutación confirmada en error. Si el lease ya no se posee, se omite el
-   borrado para no eliminar bytes de un escritor más reciente, se registra un
-   aviso sin claves y el backoffice muestra un aviso de limpieza pendiente cuando
-   la operación lo permite.
+   formato o los archivos de una fuente o Media eliminada— es best-effort. Nunca
+   convierte una mutación confirmada en error. Si el lease ya no se posee, se
+   omite el borrado para no eliminar bytes de un escritor más reciente, se
+   registra un aviso sin claves y el backoffice muestra un aviso de limpieza
+   pendiente cuando la operación lo permite.
 
 Un fallo de proceso entre la publicación y el commit puede dejar bytes nuevos con
 los metadatos anteriores; es un riesgo aceptado, como en `MED-01`.
 
-`create()`, `replace()`, `replaceFile()`, `addFile()`, `deleteFile()` y
-`delete()` requieren que no exista una transacción externa. Si
-`DB::transactionLevel()` es positivo, lanzan `MediaOperationException` con clave
-`nested-transaction` antes de cambiar filas o archivos. El rollback externo no
-podría deshacer una escritura en disco. `updateMetadata()` puede ejecutarse
-dentro de otra transacción.
+`create()`, `replace()`, `replaceFile()`, `addFile()`, `updateSource()`,
+`deleteSource()`, `deleteFile()` y `delete()` requieren que no exista una
+transacción externa. Si `DB::transactionLevel()` es positivo, lanzan
+`MediaOperationException` con clave `nested-transaction` antes de cambiar filas o
+archivos. El rollback externo no podría deshacer una escritura en disco.
+`updateMetadata()` puede ejecutarse dentro de otra transacción.
 
 ## Auditoría
 
 `AdminAuditLogger` incorpora las operaciones `media.create`, `media.update`,
-`media.replace`, `media.delete`, `media.file.add`, `media.file.replace` y
-`media.file.delete`, y el tipo de entidad `media`. Los estados auditados por
-archivo incluyen perfil, variante, formato, MIME, dimensiones, tamaño, checksum,
-versión y nombre original, pero nunca binarios, rutas internas, `storage_key`,
-discos ni credenciales. La auditoría
-se escribe en la misma transacción que la mutación; un fallo revierte la
-mutación de base de datos. La creación compensa el archivo recién escrito. El
-reemplazo conserva el contenido anterior solo cuando el formato no cambia y lo
-restaura si falla la base de datos o la auditoría y la ranura mantiene la versión
-esperada; con otro formato elimina la clave nueva no publicada. La restauración
-es una compensación local y puede fallar si el disco deja de estar disponible.
+`media.replace`, `media.delete`, `media.file.add`, `media.file.replace`,
+`media.file.delete`, `media.source.update` y `media.source.delete`, y el tipo de
+entidad `media`. Los estados auditados por archivo incluyen perfil, `source_key`,
+prioridad de la fuente, formato, MIME, dimensiones, tamaño, checksum, versión,
+nombre original y marca `is_original`, pero nunca binarios, rutas internas,
+`storage_key`, discos ni credenciales. La auditoría se escribe en la misma
+transacción que la mutación; un fallo revierte la mutación de base de datos. La
+creación compensa todos los archivos escritos; si la limpieza best-effort falla
+se registra un aviso sin claves y puede quedar un huérfano. El reemplazo conserva
+el contenido anterior solo cuando el formato no cambia y lo restaura si falla la
+base de datos o la auditoría y la ranura mantiene la versión esperada; con otro
+formato elimina la clave nueva no publicada. La restauración y el movimiento de
+claves al cambiar un breakpoint son compensaciones locales y pueden fallar si el
+disco deja de estar disponible.
 
 El staging se escribe fuera de la transacción para no duplicar bytes en un
 reintento. La publicación y el registro de la fila se ejecutan dentro de la
@@ -260,19 +354,25 @@ con el placeholder del embed.
 Las pantallas usan `system.admin.media`, `system.admin.media.new` y
 `system.admin.media.edit`, y viven bajo `/admin/media`. Requieren el
 superadministrador y CSRF. El listado enlaza **Create media**; el alta recoge
-archivo, decorativa y metadatos de todos los idiomas instalados; la edición
-permite guardar metadatos por idioma, previsualizar el `alt`/`title` efectivos con
-su fallback, reemplazar el archivo y borrar la Media. El reemplazo admite otro
+archivo original, bloques de fuente opcionales (`sources[]`), decorativa y
+metadatos de todos los idiomas instalados; la edición permite gestionar fuentes y
+archivos, guardar metadatos por idioma, previsualizar el `alt`/`title` efectivos
+con su fallback, reemplazar el archivo y borrar la Media. El reemplazo admite otro
 formato permitido y avisa de que la URL cambia. Las pantallas de alta y edición
 reutilizan `resources/js/admin/page-edit.js`: pestañas de idioma hasta seis
 idiomas y selector con búsqueda a partir de siete, sin cargar TinyMCE porque no
 hay textareas de contenido. La edición y el alta se organizan en paneles. La
-edición gestiona los archivos por ranura con tarjetas y acciones plegadas; las
-zonas de subida aceptan arrastrar y soltar mediante
-`resources/js/admin/media-upload.js`. El alta actual solo sube `content/default`;
-las variantes y el perfil `opengraph` se añaden desde la edición. El borrado exige
-una casilla de confirmación validada también en el servidor. Los errores de dominio se traducen a claves estables de Base `en`
-y los fallos desconocidos muestran un mensaje genérico.
+edición agrupa las fuentes (`c-adminsource`) con tarjetas de archivo y acciones
+plegadas; **Add file** permite elegir perfil, breakpoint o `default` para
+OpenGraph y un archivo, sin campo de prioridad. Las zonas de subida aceptan
+arrastrar y soltar mediante `resources/js/admin/media-upload.js` y rechazan más
+de un archivo. En el alta, **Add variant** clona un bloque de fuente con ids y
+nombres únicos (`sources[n][...]`), limpia el archivo y mantiene el breakpoint;
+el bloque inicial funciona sin JavaScript y la prioridad se deriva en el
+servidor. El borrado de archivos y fuentes exige
+casilla de confirmación validada también en el servidor. Los errores de dominio
+se traducen a claves estables de Base `en` y los fallos desconocidos muestran un
+mensaje genérico.
 
 ## Instalación y operación
 
@@ -283,15 +383,18 @@ php artisan storage:link
 php artisan cms:template:sync
 ```
 
-El usuario del servidor web necesita escritura en `storage/app/public/media` y la
-extensión PHP `fileinfo`. `storage:link` debe existir para que `public/storage`
-sirva el disco. Configure el servidor web para no permitir directory listing y
-para aplicar tipos MIME, caché y `X-Content-Type-Options: nosniff`. Para cambiar
-el disco en un despliegue existente, defina `MEDIA_DISK` antes de subir nuevas
-Medias y mantenga el disco anterior configurado mientras existan archivos
-antiguos: cada fila conserva su `storage_disk` y `MediaUrlGenerator` resuelve su
-URL desde él. GCS/CDN futuro podrá reutilizar `storage_disk` y
-`MediaUrlGenerator`; no se implementa en este incremento.
+La migración de Media reinicia el esquema y los datos de Media; en una
+actualización desde el modelo anterior no hay backfill. En local, limpiar los
+archivos de `storage/app/public/media` después de migrar. El usuario del servidor
+web necesita escritura en `storage/app/public/media` y la extensión PHP
+`fileinfo`. `storage:link` debe existir para que `public/storage` sirva el disco.
+Configure el servidor web para no permitir directory listing y para aplicar tipos
+MIME, caché y `X-Content-Type-Options: nosniff`. Para cambiar el disco en un
+despliegue existente, defina `MEDIA_DISK` antes de subir nuevas Medias y mantenga
+el disco anterior configurado mientras existan archivos antiguos: cada fila
+conserva su `storage_disk` y `MediaUrlGenerator` resuelve su URL desde él.
+GCS/CDN futuro podrá reutilizar `storage_disk` y `MediaUrlGenerator`; no se
+implementa en este incremento.
 
 ## Pruebas
 

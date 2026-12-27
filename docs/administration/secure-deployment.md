@@ -114,21 +114,24 @@ MEDIA_DISK=media
   limita la espera de adquisición (5 s por defecto). La validación multi-proceso
   corresponde al despliegue.
 
-El límite por archivo es 3 MiB. El alta actual sube un único archivo. El
-incremento previsto de alta con variantes podrá enviar hasta 10 archivos y
-10 MiB en una sola petición; para preparar el servidor, configurar en PHP:
+El límite por archivo es 3 MiB y cada Media admite hasta 10 archivos y 10 MiB
+en total. El alta de Media puede enviar el archivo original y los bloques de
+fuente de art direction (`sources[]`) en una sola petición de hasta 10 archivos y
+10 MiB, por lo que el servidor debe configurarse en PHP con:
 
 ```ini
 upload_max_filesize = 3M
 post_max_size = 12M
-max_file_uploads = 10
+max_file_uploads = 20
 ```
 
 `post_max_size` debe cubrir los 10 MiB de datos más la sobrecarga multipart y los
-campos del formulario (12M como mínimo). `max_file_uploads` debe ser al menos 10.
-Si hay un proxy o balanceador delante, su `client_max_body_size` (Nginx) o
-equivalente debe ser igual o superior a 12m; de lo contrario rechaza la petición
-antes de que llegue al CMS. Véase
+campos del formulario (12M como mínimo). `max_file_uploads` debe ser al menos 11
+—recomendado 20, valor por defecto de PHP— para que PHP entregue a Media cualquier
+exceso sobre los 10 archivos permitidos y la validación lo rechace en lugar de
+truncarlo silenciosamente. Si hay un proxy o balanceador delante, su
+`client_max_body_size` (Nginx) o equivalente debe ser igual o superior a 12m; de
+lo contrario rechaza la petición antes de que llegue al CMS. Véase
 [Media](../developers/media.md) para el contrato completo de almacenamiento y
 entrega.
 
@@ -186,9 +189,10 @@ Consultar [Instalación](../getting-started/installation.md) y
 ## Comprobaciones
 
 - `php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"` devuelve `0`.
-- `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 10` y,
-  si hay proxy, `client_max_body_size >= 12m` equivalente o superior; estos
-  mínimos preparan el servidor para el incremento previsto de alta con variantes.
+- `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 11`
+  (recomendado 20) y, si hay proxy, `client_max_body_size >= 12m` equivalente o superior; estos
+  mínimos son obligatorios para el alta de Media con fuentes de art direction y
+  el conjunto máximo de 10 archivos y 10 MiB.
 - `storage/app/public/media/{publicId}/...` es accesible a través de
   `/storage/media/{publicId}/...` con `storage:link`; un archivo inexistente
   responde `404`.

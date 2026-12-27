@@ -327,7 +327,10 @@ a:hover { color: var(--admin-accent-strong); }
     padding: .5rem 1rem;
 }
 
-.c-adminbutton:hover { background: var(--admin-accent-strong); }
+.c-adminbutton:hover {
+    background: var(--admin-accent-strong);
+    color: #ffffff;
+}
 
 .c-adminbutton.c--secondary {
     background: transparent;
@@ -335,7 +338,10 @@ a:hover { color: var(--admin-accent-strong); }
     color: var(--admin-ink);
 }
 
-.c-adminbutton.c--secondary:hover { background: var(--admin-surface-muted); }
+.c-adminbutton.c--secondary:hover {
+    background: var(--admin-surface-muted);
+    color: var(--admin-ink);
+}
 
 .c-adminbutton.c--danger { background: var(--admin-danger); }
 
@@ -522,6 +528,49 @@ a:hover { color: var(--admin-accent-strong); }
     .c-adminfilelist__actions {
         justify-content: flex-end;
     }
+}
+
+.c-adminsource,
+.c-adminsource *,
+.c-adminsource__list {
+    --c-adminsource-gap: .75rem;
+}
+
+.c-adminsource__list {
+    display: grid;
+    gap: var(--c-adminsource-gap);
+}
+
+.c-adminsource {
+    border: 1px solid var(--admin-border);
+    border-radius: .5rem;
+    display: grid;
+    gap: var(--c-adminsource-gap);
+    padding: .75rem;
+}
+
+.c-adminsource__header {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+}
+
+.c-adminsource__title {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.c-adminsource__meta {
+    color: var(--admin-muted);
+    font-size: .875rem;
+    margin: 0;
+}
+
+.c-adminsource__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
 }
 
 .c-adminform.c--contents {

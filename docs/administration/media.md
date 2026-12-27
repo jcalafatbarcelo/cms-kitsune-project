@@ -5,19 +5,23 @@
 El acceso está limitado al superadministrador. Todas las rutas de gestión viven
 bajo `/admin/media`, requieren sesión administrativa y las mutaciones exigen
 CSRF. La entrega pública usa la ruta directa del disco público
-`/storage/media/{mediaPublicId}/{profile}/{variantKey}.{format}?v={version}`, no
+`/storage/media/{mediaPublicId}/{profile}/{sourceKey}.{format}?v={version}`, no
 requiere sesión y se describe en [Media](../developers/media.md).
 
 ## Listado y creación
 
-`/admin/media` muestra las Medias con miniatura, nombre original, formato,
-dimensiones, tamaño y enlace de edición; no incluye el formulario de subida. La
-miniatura usa `alt` vacío cuando la Media es decorativa. El listado se pagina de
-25 en 25, con orden de creación descendente, y conserva los parámetros de la
-consulta en los enlaces de paginación. El botón **Create media** abre
-`/admin/media/new`.
+`/admin/media` muestra las Medias con miniatura del archivo original, nombre
+original, formato, dimensiones, tamaño y enlace de edición; no incluye el
+formulario de subida. La miniatura usa `alt` vacío cuando la Media es decorativa.
+El listado se pagina de 25 en 25, con orden de creación descendente, y conserva
+los parámetros de la consulta en los enlaces de paginación. El botón **Create
+media** abre `/admin/media/new`.
 
-En `/admin/media/new` se selecciona el archivo, se marca si es decorativa y se
+En `/admin/media/new` se organiza el alta en paneles: archivo original (`file`,
+obligatorio y de un único archivo para la fuente `default`), fuentes de
+contenido (`sources[]`, opcional) y **Language**. OpenGraph no tiene zona en el
+alta y se añade desde la edición. Los archivos comparten el `alt` y `title` por
+idioma y la marca decorativa de la Media: se marca si es decorativa y se
 introducen `alt` y `title` para **todos** los idiomas instalados. El `alt` del
 idioma predeterminado es obligatorio salvo que la imagen sea decorativa; en ese
 caso todos los `alt` deben quedar vacíos. No es necesario crear con un idioma y
@@ -37,86 +41,120 @@ almacenamiento se derivan del MIME.
 Los archivos se guardan en el disco público configurado con `MEDIA_DISK` (por
 defecto `media`), cuya raíz es `storage/app/public/media` y se expone mediante
 `php artisan storage:link`. Cambiar `MEDIA_DISK` solo afecta a las subidas nuevas:
-cada Media registra el disco de su archivo y `MediaUrlGenerator` resuelve la URL
-desde ese disco. Mantener los discos anteriores configurados mientras existan
-archivos antiguos. La entrega la realiza el servidor web o CDN; no hay un
+cada archivo registra el disco con el que se guardó y `MediaUrlGenerator` resuelve
+la URL desde ese disco. Mantener los discos anteriores configurados mientras
+existan archivos antiguos. La entrega la realiza el servidor web o CDN; no hay un
 controlador PHP que añada cabeceras de imagen.
 
-## Perfiles, variantes y archivos
+## Fuentes de art direction, prioridad automática y archivos
 
-La edición organiza el contenido en paneles. **Files** muestra una tarjeta por
-`(profile, variant, format)` con miniatura, nombre, perfil, variante y su ancho
-(`w400 · 400 px`), formato, dimensiones y tamaño; las acciones **Reemplazar** y
-**Quitar** están plegadas para no abrir el selector de archivos por accidente.
-El perfil `content` contiene el archivo original en `default` y variantes
-manuales cuya clave es `w{width}`, derivada del ancho real del archivo subido. El
-perfil `opengraph` solo admite `default`.
+El perfil `content` contiene una fuente `default` obligatoria con un único
+archivo original (el `<img>` de respaldo, sin `media`) y fuentes adicionales
+opcionales asociadas a un breakpoint de la metodología CSS (`sm`, `m`, `t`, `nm`,
+`nt`, `d1`, `d2`, `d3` o `xl`) o a la fuente especial `none`, sin media query:
 
-**Add file** permite elegir únicamente el perfil. En `content` el servidor lee el
-ancho real y reutiliza `default` si coincide con el original; en `opengraph` la
-variante es siempre `default`. El formato se deriva del MIME real. Todos los
-formatos de una misma variante deben compartir ancho y alto y un ancho y formato
-ya ocupados remiten a **Reemplazar**. Un valor de variante enviado por el
-formulario se ignora.
+| Breakpoint | Media query | Prioridad automática |
+| :--- | :--- | ---: |
+| `sm` | `(max-width: 320px)` | 10 |
+| `m` | `(max-width: 767px)` | 20 |
+| `t` | `(min-width: 768px) and (max-width: 1024px)` | 30 |
+| `nm` | `(min-width: 768px)` | 90 |
+| `nt` | `(min-width: 1025px)` | 80 |
+| `d1` | `(min-width: 1025px) and (max-width: 1279px)` | 40 |
+| `d2` | `(min-width: 1280px) and (max-width: 1619px)` | 50 |
+| `d3` | `(min-width: 1620px)` | 70 |
+| `xl` | `(min-width: 1920px)` | 60 |
+| `none` | sin `media` | 100 |
 
-Las zonas de subida aceptan **arrastrar y soltar** un único archivo además del
-selector de archivos, tanto al crear una Media como al añadir o reemplazar un
-archivo. Si se arrastran varios, se rechazan con un aviso y no se selecciona
-ninguno. El nombre del archivo seleccionado se muestra antes de enviar el
-formulario.
+Cada bloque de fuente del alta contiene **un archivo**. La prioridad entera
+positiva y única por Media se asigna automáticamente en el servidor a partir del
+breakpoint (`sm=10`, `m=20`, `t=30`, `d1=40`, `d2=50`, `xl=60`, `d3=70`,
+`nt=80`, `nm=90`, `none=100`) y no se edita en la interfaz; cualquier prioridad
+enviada por el cliente se ignora. Repetir un breakpoint con otro formato agrupa
+ambos archivos en la misma fuente y comparte automáticamente su prioridad; no se
+admite repetir formato en la misma fuente.
 
-`content/default` no se puede quitar, solo reemplazar, y una Media no puede
-quedarse sin él. El resto de variantes de `content` y el perfil `opengraph` son
-opcionales y se eliminan con confirmación explícita. **Reemplazar** conserva
-perfil y variante, admite otro formato y, si el formato cambia, elimina el
-archivo anterior tras el éxito.
+El alta muestra una zona de archivo original y bloques de fuente con un selector
+de breakpoint y zona de arrastrar y soltar de un archivo, sin campo de prioridad.
+**Add variant** duplica un bloque con ids y nombres únicos, limpia el archivo
+seleccionado y permite añadir otro breakpoint o repetir el mismo con otro
+formato; los bloques añadidos se pueden eliminar con **Remove variant**. El
+bloque inicial funciona sin JavaScript y un bloque sin archivo se ignora al
+enviar. Todas las zonas mantienen etiquetas asociadas, foco visible,
+`aria-live` y mensajes de error anunciados.
 
-Los límites de 10 archivos y 10 MiB por Media cuentan todos los perfiles y
-variantes y se comprueban antes de escribir. No hay redimensionado automático:
-una imagen sin redimensionar crea una variante de su ancho real y el operador
-debe corregirla fuera del CMS. Cada mutación de archivo de las rutas nuevas se
-registra como `media.file.add`, `media.file.replace` o `media.file.delete` en la
-auditoría. La ruta heredada **Reemplazar archivo** de la Media conserva el evento
-`media.replace` y reemplaza `content/default`; las acciones de la lista de
-archivos usan `media.file.*`. Si el archivo anterior no se puede eliminar después
-de confirmar la operación, la pantalla muestra un aviso de limpieza pendiente y
-la mutación sigue siendo válida.
+El formato real se deriva siempre del MIME del archivo, nunca de campos enviados
+por el cliente. Un breakpoint fuera del catálogo o un formato repetido en la
+misma fuente (`slot-occupied`) se rechazan antes de escribir. El servidor
+tampoco acepta perfil, formato ni clave de breakpoint no permitidos.
+
+La edición agrupa las fuentes de `content` y `opengraph` y muestra todos sus
+archivos. Las fuentes distintas de `default` se pueden crear añadiendo un
+archivo con un breakpoint nuevo, eliminar con confirmación explícita y actualizar
+cambiando el breakpoint, que recalcula automáticamente su prioridad; al cambiar
+el breakpoint se renombran de forma coordinada las claves de almacenamiento de
+sus archivos. Los formularios de actualizar fuente y **Add file** solo envían
+breakpoint/fuente y archivo, sin campo de prioridad. Cada archivo se puede
+reemplazar o eliminar. `default` no se elimina: su archivo original se reemplaza.
+En el perfil `opengraph` solo existe la fuente `default` con un archivo; desde la
+edición se añade, reemplaza o elimina su archivo. Al eliminar ese archivo, la
+fuente `default` vacía de `opengraph` se elimina y puede volver a añadirse;
+`content/default` nunca se elimina, solo se reemplaza.
+
+En la representación pública `<picture>`, las fuentes con breakpoint se ordenan
+por su prioridad automática ascendente, después se renderiza la fuente `none`
+(sin `media`) y al final el `<img>` de `default`. Dentro de cada fuente los
+formatos se renderizan en el orden fijo `webp`, `jpg`, `png` y `gif`.
+
+Los límites de 10 archivos y 10 MiB por Media cuentan todos los perfiles, fuentes
+y archivos, y se comprueban antes de escribir; en el alta incluyen el archivo
+original y `sources[]`. No hay redimensionado automático ni generación de
+variantes: el operador prepara cada archivo. Las acciones de la lista de archivos
+registran `media.file.add`, `media.file.replace` o `media.file.delete`; la
+actualización y eliminación de fuentes registran `media.source.update` y
+`media.source.delete`; la ruta heredada **Reemplazar archivo** de la Media
+conserva el evento `media.replace` y reemplaza `content/default`. Si un archivo
+anterior no se puede eliminar después de confirmar la operación, la pantalla
+muestra un aviso de limpieza pendiente y la mutación sigue siendo válida.
 
 ## Reemplazo y borrado
 
-**Reemplazar archivo** cambia el contenido. Si conserva el formato, mantiene la
-misma ruta y URL base; si cambia a otro formato admitido, genera una nueva clave
-y una URL nueva. En ambos casos incrementa `version` y `MediaUrlGenerator` añade
-`?v={version}` para invalidar caché; actualiza formato, dimensiones, tamaño y
-checksum. El archivo anterior se elimina tras el éxito cuando el formato cambia.
-Si falla la escritura, la base de datos o la auditoría, se conserva el archivo y
-los metadatos anteriores. Si el archivo anterior no se puede eliminar después de
+**Reemplazar archivo** cambia el contenido de un archivo y conserva su fuente. Si
+conserva el formato, mantiene la misma ruta y URL base; si cambia a otro formato
+admitido, genera una nueva clave dentro de la misma fuente y una URL nueva,
+siempre que ese formato no esté ocupado por otro archivo de la fuente. En ambos
+casos incrementa `version` y `MediaUrlGenerator` añade `?v={version}` para
+invalidar caché; actualiza formato, dimensiones, tamaño y checksum. El archivo
+anterior se elimina tras el éxito cuando el formato cambia. Si falla la
+escritura, la base de datos o la auditoría, se conserva el archivo y los
+metadatos anteriores. Si el archivo anterior no se puede eliminar después de
 confirmar la operación, se muestra un aviso de limpieza pendiente.
 
-El borrado es físico: elimina las filas de la Media, sus traducciones y sus
-metadatos, y solicita el borrado del archivo del disco. El evento de auditoría se
-conserva. La pantalla exige marcar una casilla de confirmación antes de habilitar
-el envío; el servidor rechaza el borrado sin ella. `MED-02` no bloquea el borrado
-por referencias porque todavía no existen consumidores. Una referencia a una
-Media eliminada se degrada al placeholder del embed. El bloqueo de borrado con
-enlaces a los consumidores queda anotado como mejora futura.
+El borrado de una fuente elimina sus archivos y metadatos, y solicita el borrado
+de sus archivos del disco. El borrado de una Media es físico: elimina la Media,
+sus traducciones, fuentes y archivos, y solicita el borrado de todos los archivos
+del disco. El evento de auditoría se conserva. La pantalla exige marcar una
+casilla de confirmación antes de habilitar el envío; el servidor rechaza el
+borrado sin ella. `MED-02` no bloquea el borrado por referencias porque todavía
+no existen consumidores. Una referencia a una Media eliminada se degrada al
+placeholder del embed. El bloqueo de borrado con enlaces a los consumidores queda
+anotado como mejora futura.
 
 Si uno o más archivos no se pueden eliminar del disco, las filas se eliminan
-igual que la Media y el backoffice muestra un aviso de advertencia. La aplicación
-registra el fallo sin exponer la clave de almacenamiento; el operador debe revisar
-el disco y limpiar los archivos restantes manualmente. El borrado es mejor
-esfuerzo y puede dejar un huérfano.
+igual que la fuente o la Media y el backoffice muestra un aviso de advertencia.
+La aplicación registra el fallo sin exponer la clave de almacenamiento; el
+operador debe revisar el disco y limpiar los archivos restantes manualmente. El
+borrado es mejor esfuerzo y puede dejar un huérfano.
 
 ## Edición
 
-En `/admin/media/{id}/edit` se muestran los archivos como tarjetas, una por
-combinación de perfil, variante y formato, y se editan `alt` y `title`
-por cada idioma instalado. Cada idioma incluye una previsualización de
-solo lectura con la imagen, el `alt` y `title` efectivos tras fallback y una
-indicación cuando el valor procede del idioma predeterminado de frontend. En una
-imagen decorativa el `alt` efectivo es `""` y se marca como decorativa. Si un idioma no tiene `title`, se usa el del
-idioma predeterminado de frontend; el fallback es independiente para `alt` y
-`title`.
+En `/admin/media/{id}/edit` se muestran las fuentes y sus archivos agrupados, y se
+editan `alt` y `title` por cada idioma instalado. Cada idioma incluye una
+previsualización de solo lectura con la imagen, el `alt` y `title` efectivos tras
+fallback y una indicación cuando el valor procede del idioma predeterminado de
+frontend. En una imagen decorativa el `alt` efectivo es `""` y se marca como
+decorativa. Si un idioma no tiene `title`, se usa el del idioma predeterminado de
+frontend; el fallback es independiente para `alt` y `title`.
 
 Una imagen no decorativa exige `alt` en el idioma predeterminado. Al marcarla
 como decorativa, el servidor vacía el `alt` de todas sus traducciones y rechaza
@@ -141,20 +179,26 @@ Los errores de dominio se muestran en el idioma del backoffice con mensajes
 estables:
 
 - tipo de archivo no permitido;
-- tamaño superior a 3 MiB;
+- tamaño superior a 3 MiB o límite agregado de 10 archivos y 10 MiB superado;
 - dimensiones no admitidas;
+- breakpoint no válido o no permitido para el perfil;
+- formato repetido en una fuente: use **Reemplazar archivo**;
+- breakpoint con una fuente ya existente;
+- `default` solo se puede reemplazar, no quitar ni cambiar de breakpoint;
 - texto alternativo obligatorio en el idioma predeterminado;
 - texto alternativo no permitido en una imagen decorativa;
-- ranura ocupada: el ancho y formato ya existen, use **Reemplazar**;
-- `content/default` solo se puede reemplazar, no quitar;
 - bloqueo perdido o archivo modificado por otro proceso: recargue y reintente;
 - error genérico para fallos desconocidos.
 
 Un fallo de validación, base de datos o auditoría en creación revierte la
-mutación y compensa el archivo recién escrito. En reemplazo se valida la
-capacidad antes de escribir y se conserva una copia del contenido anterior; si
-falla la escritura, la base de datos o la auditoría, se restaura el contenido y
-se mantienen versión, checksum, tamaño y dimensiones. Si no había archivo
-anterior, se elimina el nuevo. El borrado puede dejar un archivo huérfano si el
-disco falla después de eliminar las filas; en ese caso el backoffice muestra un
-aviso y el operador debe limpiarlo manualmente.
+mutación y compensa todos los archivos escritos; si la limpieza best-effort
+falla se registra un aviso sin claves y puede quedar un huérfano. Los errores de
+archivo del alta se asocian a `file` o al bloque `sources[]` correspondiente y
+conservan los metadatos, breakpoint y textos introducidos mediante old input. Un fallo al actualizar una fuente revierte sus metadatos y devuelve sus
+archivos a las claves anteriores. En reemplazo se valida la capacidad antes de
+escribir y se conserva una copia del contenido anterior; si falla la escritura,
+la base de datos o la auditoría, se restaura el contenido y se mantienen versión,
+checksum, tamaño y dimensiones. Si no había archivo anterior, se elimina el
+nuevo. El borrado puede dejar un archivo huérfano si el disco falla después de
+eliminar las filas; en ese caso el backoffice muestra un aviso y el operador debe
+limpiarlo manualmente.
