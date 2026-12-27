@@ -50,6 +50,19 @@ En `/build`, ANTES de modificar archivos:
   producto.
 - Si la rama actual no es `main` y corresponde al alcance autorizado, usarla; si
   no corresponde, crear una nueva o pedir decision ante cambios pendientes.
+- Antes de crear una rama desde `main`, DEBE verificar con evidencia e informar:
+  - que `main` esta limpia (`git status --porcelain` vacio);
+  - que `main` coincide exactamente con la nube: tras `git fetch origin`, `main`
+    y `origin/main` apuntan al mismo commit.
+- Si `main` no esta limpia o no coincide con `origin/main`, detener y notificar
+  al usuario; NO descartar ni trasladar cambios ni actualizar `main` (incluido
+  fast-forward) sin su confirmacion. El usuario lo pedira o lo hara
+  personalmente.
+- Si el usuario pide trasladar cambios detectados en `main` a la rama nueva,
+  crear la rama conservandolos, verificar que se trasladan integros y NO mezclar
+  cambios ajenos al alcance.
+- Si el usuario decide descartar cambios detectados en `main`, hacerlo solo tras
+  su confirmacion explicita.
 
 Formato: `<bloque>/<nombre-kebab-case>`, solo minusculas.
 

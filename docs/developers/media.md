@@ -97,8 +97,10 @@ Antes de persistir se comprueba:
   archivo sin extensión se acepta y se almacena con la extensión derivada;
 - imagen interpretable mediante `getimagesize` y MIME coincidente;
 - tamaño máximo de 3 MiB por archivo;
-- tamaño total de 30 MiB y 20 archivos por Media, comprobados en creación y
-  reemplazo;
+- tamaño total de 10 MiB y 10 archivos por Media, comprobados en creación y
+  reemplazo; el alta con variantes puede enviar hasta 10 archivos y 10 MiB en
+  una sola petición, por lo que PHP y el proxy deben aceptar `post_max_size >= 12M`,
+  `max_file_uploads >= 10` y `client_max_body_size >= 12m`;
 - dimensiones entre 1×1 y 5.000×5.000, con un máximo de 25 MP;
 - checksum SHA-256 calculado antes de escribir en base de datos;
 - nombre original saneado y limitado a 255 caracteres; se eliminan controles,
@@ -142,8 +144,8 @@ requiere migración. Todos los formatos de una variante comparten ancho y alto.
 Añadir un ancho y formato ya ocupados se rechaza con la clave
 `slot-occupied`; un reemplazo conserva perfil y variante, admite otro formato,
 mantiene la clave con el mismo formato y elimina el archivo anterior tras el
-éxito con otro formato. `content/default` no se puede eliminar. Los límites de 20
-archivos y 30 MiB cuentan todos los perfiles y variantes y se validan antes de
+éxito con otro formato. `content/default` no se puede eliminar. Los límites de 10
+archivos y 10 MiB cuentan todos los perfiles y variantes y se validan antes de
 escribir.
 
 ## Representación pública

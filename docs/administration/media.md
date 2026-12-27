@@ -71,7 +71,7 @@ opcionales y se eliminan con confirmación explícita. **Reemplazar** conserva
 perfil y variante, admite otro formato y, si el formato cambia, elimina el
 archivo anterior tras el éxito.
 
-Los límites de 20 archivos y 30 MiB por Media cuentan todos los perfiles y
+Los límites de 10 archivos y 10 MiB por Media cuentan todos los perfiles y
 variantes y se comprueban antes de escribir. No hay redimensionado automático:
 una imagen sin redimensionar crea una variante de su ancho real y el operador
 debe corregirla fuera del CMS. Cada mutación de archivo de las rutas nuevas se

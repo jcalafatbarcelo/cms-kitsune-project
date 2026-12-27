@@ -114,17 +114,20 @@ MEDIA_DISK=media
   limita la espera de adquisición (5 s por defecto). La validación multi-proceso
   corresponde al despliegue.
 
-El límite por archivo es 3 MiB. Configurar en PHP:
+El límite por archivo es 3 MiB. El alta con variantes puede enviar hasta 10
+archivos y 10 MiB en una sola petición. Configurar en PHP:
 
 ```ini
 upload_max_filesize = 3M
-post_max_size = 4M
+post_max_size = 12M
+max_file_uploads = 10
 ```
 
-`post_max_size` debe superar el tamaño máximo del archivo para cubrir el resto
-del formulario. Si hay un proxy o balanceador delante, su
-`client_max_body_size` (Nginx) o equivalente debe ser igual o superior; de lo
-contrario el proxy rechaza la subida antes de que llegue al CMS. Véase
+`post_max_size` debe cubrir los 10 MiB de datos más la sobrecarga multipart y los
+campos del formulario (12M como mínimo). `max_file_uploads` debe ser al menos 10.
+Si hay un proxy o balanceador delante, su `client_max_body_size` (Nginx) o
+equivalente debe ser igual o superior a 12m; de lo contrario rechaza la petición
+antes de que llegue al CMS. Véase
 [Media](../developers/media.md) para el contrato completo de almacenamiento y
 entrega.
 
@@ -182,8 +185,8 @@ Consultar [Instalación](../getting-started/installation.md) y
 ## Comprobaciones
 
 - `php -r "exit(extension_loaded('fileinfo') ? 0 : 1);"` devuelve `0`.
-- `upload_max_filesize >= 3M`, `post_max_size` suficiente y, si hay proxy,
-  `client_max_body_size` equivalente o superior.
+- `upload_max_filesize >= 3M`, `post_max_size >= 12M`, `max_file_uploads >= 10` y,
+  si hay proxy, `client_max_body_size >= 12m` equivalente o superior.
 - `storage/app/public/media/{publicId}/...` es accesible a través de
   `/storage/media/{publicId}/...` con `storage:link`; un archivo inexistente
   responde `404`.

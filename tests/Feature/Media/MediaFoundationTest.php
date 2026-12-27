@@ -40,8 +40,8 @@ test('the Media module is discovered and its migrations create the foundation ta
         ->and(config('filesystems.disks.media.url'))->toBe(rtrim((string) config('app.url'), '/').'/storage/media')
         ->and(config('filesystems.disks.media.visibility'))->toBe('public')
         ->and(config('media.limits.file_bytes'))->toBe(3 * 1024 * 1024)
-        ->and(config('media.limits.total_bytes'))->toBe(30 * 1024 * 1024)
-        ->and(config('media.limits.files'))->toBe(20)
+        ->and(config('media.limits.total_bytes'))->toBe(10 * 1024 * 1024)
+        ->and(config('media.limits.files'))->toBe(10)
         ->and(config('media.limits.max_width'))->toBe(5000)
         ->and(config('media.limits.max_pixels'))->toBe(25_000_000)
         ->and(MediaProfile::Content->value)->toBe('content')
@@ -417,7 +417,7 @@ test('the total media size limit rejects a replacement when other slots fill the
     $original = $media->files()->sole();
     $originalContents = Storage::disk('media')->get($original->storage_key);
 
-    foreach (range(1, 10) as $index) {
+    foreach (range(1, 4) as $index) {
         MediaFile::query()->create([
             'media_id' => $media->id,
             'profile' => 'content',
@@ -452,7 +452,7 @@ test('the media file count limit rejects a replacement when other slots fill the
     $original = $media->files()->sole();
     $originalContents = Storage::disk('media')->get($original->storage_key);
 
-    foreach (range(1, 20) as $index) {
+    foreach (range(1, 10) as $index) {
         MediaFile::query()->create([
             'media_id' => $media->id,
             'profile' => 'content',
