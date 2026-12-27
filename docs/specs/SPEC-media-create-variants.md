@@ -1,6 +1,6 @@
 # SPEC: Alta de Media con fuentes de art direction y prioridad de formatos
 
-- **Estado:** Revisión
+- **Estado:** Completada
 - **Perfil:** feature
 - **Origen de la planificación:** Planificación de los siguientes incrementos recogida en `docs/architecture/content-delivery-roadmap.md`, feedback de validación de MED-02/MED-03 (27 de diciembre de 2026) y metodología CSS v1.0.2.
 - **Spec relacionada:** `docs/specs/SPEC-media-foundation.md`, `docs/specs/SPEC-media-profiles-and-variants.md`
