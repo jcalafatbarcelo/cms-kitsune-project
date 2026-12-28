@@ -1,6 +1,6 @@
 # SPEC: Embeds de imagen de Media y campos tipados de Page
 
-- **Estado:** Revisión
+- **Estado:** Completada
 - **Perfil:** feature
 - **Origen de la planificación:** Orden acordado en `docs/architecture/content-delivery-roadmap.md` y decisiones de planificación del 27 de diciembre de 2026.
 - **Spec relacionada:** `docs/specs/SPEC-pages-backoffice.md`, `docs/specs/SPEC-media-foundation.md`, `docs/specs/SPEC-media-profiles-and-variants.md`, `docs/specs/SPEC-media-create-variants.md`

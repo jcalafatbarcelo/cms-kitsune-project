@@ -12,9 +12,12 @@ y extensible, construido mediante **Spec Driven Development (SDD)**.
 > backoffice protegido para gestionar Pages, Menus y Media. Media implementa
 > perfiles de uso y fuentes de art direction por breakpoint con prioridad, con
 > gestión por perfil en el backoffice; se documenta en
-> [Gestión de Media](docs/administration/media.md). PageBuilder y la gestión
-> avanzada de usuarios siguen previstos y no deben interpretarse como
-> disponibles.
+> [Gestión de Media](docs/administration/media.md). Pages incorpora además
+> embeds `media.image` en rich-text y campos tipados por content type
+> (`text`, `rich-text`, `media`), con selector de Media reutilizable; se
+> documenta en [Gestión de Pages y Menus](docs/administration/pages-and-menus.md).
+> PageBuilder y la gestión avanzada de usuarios siguen previstos y no deben
+> interpretarse como disponibles.
 
 ## Objetivos principales
 

@@ -6,6 +6,7 @@ use Modules\Media\Http\Controllers\Admin\MediaController;
 
 Route::middleware(['web', RequireSuperAdmin::class])->prefix('admin/media')->name('admin.media.')->group(function () {
     Route::get('/', [MediaController::class, 'index'])->name('index');
+    Route::get('options', [MediaController::class, 'options'])->name('options');
     Route::get('new', [MediaController::class, 'create'])->name('create');
     Route::post('/', [MediaController::class, 'store'])->name('store');
     Route::get('{media}/edit', [MediaController::class, 'edit'])->whereNumber('media')->name('edit');

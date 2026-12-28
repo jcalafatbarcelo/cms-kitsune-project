@@ -8,7 +8,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:js": "node --test tests/JavaScript/page-edit.test.mjs tests/JavaScript/menu-tabs.test.mjs tests/JavaScript/media-upload.test.mjs"
+        "test:js": "node --test tests/JavaScript/page-edit.test.mjs tests/JavaScript/menu-tabs.test.mjs tests/JavaScript/media-upload.test.mjs tests/JavaScript/media-selector.test.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",

@@ -395,6 +395,27 @@ casilla de confirmación validada también en el servidor. Los errores de domini
 se traducen a claves estables de Base `en` y los fallos desconocidos muestran un
 mensaje genérico.
 
+## Selector de Media reutilizable
+
+`MediaOptionResolver` construye la forma de opción de solo lectura del selector:
+`public_id`, `name` (nombre original saneado del archivo `default`, o el
+`public_id`), `alt`, `title`, `width`, `height` y `url` de miniatura. Nunca expone
+claves internas de almacenamiento (`storage_key`, `storage_disk`, `checksum`) ni
+datos privados. La ruta administrativa `GET /admin/media/options`
+(`admin.media.options`) está protegida por superadministrador, es de solo lectura
+y devuelve `{"media": [...]}` con las opciones del perfil `content` en JSON.
+
+El selector lo reutilizan el campo `media` de la edición de Page y el botón de
+inserción de TinyMCE mediante el parcial Blade
+`cms-template-base::system.admin._media-field` y el módulo
+`resources/js/admin/media-selector.js`. Sin JavaScript, el campo conserva un
+`input` oculto editable; con JavaScript, el botón **Select media** abre un diálogo
+accesible con búsqueda por nombre, `public_id` y `alt` y envía la petición de
+opciones con credenciales de mismo origen. La representación de un campo `media`
+se resuelve en Pages con `MediaImageResolver` (véase [Pages](pages.md)); una
+Media eliminada se degrada al placeholder del embed. En TinyMCE el selector
+alimenta además la previsualización visual de los marcadores `media.image`.
+
 ## Instalación y operación
 
 ```shell

@@ -137,6 +137,22 @@ de `content` no se renderiza nada. Los estilos globales de `picture`, `img` y
 `figure:has(> figcaption)` viven en `resources/css/public.css`; el contenedor
 padre define el ancho y el alto disponible. No se añaden clases propias de Media.
 
+El marcado `<picture>` se extrae en el parcial
+`cms-template-base::public.media.picture-image`, que recibe un array `$image` ya
+resuelto (`alt`, `title`, `sources` y `fallback`) y un array `$options`. El
+parcial público `public.media.picture` lo incluye tras resolver una `Media`;
+el embed `media.image` lo incluye desde su parcial `public.embed.media-image`
+con el payload ya resuelto, para no duplicar la lógica de URLs ni de prioridades.
+
+### Despacho de embeds
+
+`public.embed.default` es el punto de extensión genérico: despacha el tipo
+validado `media.image` a `public.embed.media-image` (que reutiliza
+`picture-image`) y conserva el placeholder para tipos desconocidos o degradados.
+El contenido nunca selecciona un Blade; la vista Base decide por el tipo del
+embed resuelto. Un template puede sobrescribir `public.embed.default` o el parcial
+de imagen sin cambiar el marcador `<cms-embed>`.
+
 ## Operación
 
 Después de desplegar un paquete compatible:

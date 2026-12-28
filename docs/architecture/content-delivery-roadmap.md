@@ -166,6 +166,15 @@ Orden acordado:
    limitado a Media con perfil `opengraph`, metaetiquetas y
    `MediaRenderData::openGraph()`.
 
+`SPEC-page-media-embeds-and-fields` (Completada) y `ADR-0007` (Aceptado)
+materializan el orden 1: el embed `media.image` como adaptador de lectura de
+Media, los campos tipados `text`/`rich-text`/`media` por content type, el
+selector de Media reutilizable (campo y TinyMCE) y el render público de campos
+con fallback Base y degradación al placeholder. La implementación está validada
+funcionalmente en la rama `module/page-media-embeds`, pendiente de integración
+en `main`; la fundación de PageBuilder (orden 2) y el bloque SEO/OpenGraph
+(orden 3) siguen previstos y requieren sus propias Specs.
+
 ## Dependencias de localización
 
 La secuencia principal no sustituye `LOC-02` a `LOC-08` ni altera sus estados.

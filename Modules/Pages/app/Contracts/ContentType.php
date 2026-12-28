@@ -2,6 +2,8 @@
 
 namespace Modules\Pages\Contracts;
 
+use Modules\Pages\Support\ContentField;
+
 interface ContentType
 {
     public function identifier(): string;
@@ -15,4 +17,9 @@ interface ContentType
     public function isSystem(): bool;
 
     public function policy(): SanitizationPolicy;
+
+    /** @return list<ContentField> */
+    public function fields(): array;
+
+    public function field(string $key): ?ContentField;
 }

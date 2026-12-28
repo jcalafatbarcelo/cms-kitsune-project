@@ -29,7 +29,7 @@ test('an embed marker is resolved in place and removed from the rendered HTML', 
             return 'inline';
         }
 
-        public function resolve(string $reference): ?array
+        public function resolve(string $reference, string $locale, ?string $defaultLocale = null): ?array
         {
             return ['reference' => $reference, 'kind' => 'video'];
         }
@@ -117,7 +117,7 @@ test('a self-closing embed marker is normalized and the following content is pre
             return 'inline';
         }
 
-        public function resolve(string $reference): ?array
+        public function resolve(string $reference, string $locale, ?string $defaultLocale = null): ?array
         {
             return ['reference' => $reference];
         }

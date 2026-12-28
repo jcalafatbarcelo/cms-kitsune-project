@@ -16,12 +16,12 @@
     @php($inputLocale = old('locale'))
     @php($oldTitle = is_string(old('title')) ? old('title') : null)
     @php($oldSlug = is_string(old('slug')) ? old('slug') : null)
-    @php($oldContent = is_string(old('content')) ? old('content') : null)
+    @php($oldFields = is_array(old('fields')) ? old('fields') : [])
     @php($activeLocale = old('locale', $locale))
     @if(! $translationLocales->contains($activeLocale))
         @php($activeLocale = $translationLocales->first())
     @endif
-    <section class="c-adminsection c-admintranslations js-page-edit" data-page-edit data-active-locale="{{ $activeLocale }}">
+    <section class="c-adminsection c-admintranslations js-page-edit" data-page-edit data-active-locale="{{ $activeLocale }}" data-media-options-url="{{ route('admin.media.options') }}">
         @if($languages->count() <= 5)
             <div class="c-admintabs" role="tablist" aria-label="{{ $text('admin.pages.translations') }}">
                 @foreach($page->translations as $translation)
@@ -58,10 +58,33 @@
                 <input id="title-{{ $translation->id }}" name="title" maxlength="255" value="{{ $inputLocale === $translationLocale ? $oldTitle : $translation->title }}">
                 <label for="slug-{{ $translation->id }}">{{ $text('admin.pages.slug') }}</label>
                 <input id="slug-{{ $translation->id }}" name="slug" maxlength="100" value="{{ $inputLocale === $translationLocale ? $oldSlug : $translation->slug }}">
-                @if($editor !== null)
-                    <label for="content-{{ $translation->id }}">{{ $text('admin.pages.content') }}</label>
-                    <textarea id="content-{{ $translation->id }}" name="content" data-editor="{{ $editor }}">{{ $inputLocale === $translationLocale ? ($oldContent ?? '') : $translation->contents->firstWhere('key', $contentKey)?->content }}</textarea>
-                @endif
+                @foreach($contentType->fields() as $field)
+                    @php($fieldName = 'fields['.$field->key.']')
+                    @php($fieldSlug = str_replace('.', '-', $field->key))
+                    @php($fieldUid = 'field-'.$translation->id.'-'.$fieldSlug)
+                    @php($storedValue = $translation->contents->firstWhere('key', $field->key)?->content)
+                    @php($oldValue = array_key_exists($field->key, $oldFields) && is_string($oldFields[$field->key]) ? $oldFields[$field->key] : null)
+                    @php($value = $inputLocale === $translationLocale ? ($oldValue ?? $storedValue ?? '') : ($storedValue ?? ''))
+                    @if($field->type === \Modules\Pages\Enums\ContentFieldType::Text)
+                        <label for="{{ $fieldUid }}">{{ $text($field->labelKey) }}</label>
+                        @if($field->multiline)
+                            <textarea id="{{ $fieldUid }}" name="{{ $fieldName }}" @if($field->required) required @endif>{{ $value }}</textarea>
+                        @else
+                            <input id="{{ $fieldUid }}" type="text" name="{{ $fieldName }}" value="{{ $value }}" @if($field->required) required @endif>
+                        @endif
+                    @elseif($field->type === \Modules\Pages\Enums\ContentFieldType::RichText)
+                        <label for="{{ $fieldUid }}">{{ $text($field->labelKey) }}</label>
+                        <textarea id="{{ $fieldUid }}" name="{{ $fieldName }}" data-editor="{{ $contentType->editor() }}">{{ $value }}</textarea>
+                    @elseif($field->type === \Modules\Pages\Enums\ContentFieldType::Media)
+                        @include('cms-template-base::system.admin._media-field', [
+                            'field' => $field,
+                            'fieldName' => $fieldName,
+                            'value' => $value,
+                            'option' => $mediaOptions[$value] ?? null,
+                            'uid' => $fieldUid,
+                        ])
+                    @endif
+                @endforeach
                 <button class="c-adminbutton" type="submit">{{ $text('admin.pages.save') }}</button>
             </form>
             <div class="c-adminactions">
@@ -120,5 +143,16 @@
         </div>
     </section>
 </main>
+
+<dialog class="c-adminmediapicker" data-media-picker aria-label="{{ $text('admin.media.select') }}">
+    <div class="c-adminmediapicker__header">
+        <h2>{{ $text('admin.media.select') }}</h2>
+        <button type="button" class="c-adminbutton c--secondary" data-media-picker-close>{{ $text('admin.media.cancel') }}</button>
+    </div>
+    <label for="media-picker-search">{{ $text('admin.media.search') }}</label>
+    <input id="media-picker-search" type="search" data-media-picker-search>
+    <ul class="c-adminmediapicker__list" role="listbox" data-media-picker-list></ul>
+    <p class="c-adminmediapicker__empty" data-media-picker-empty hidden>{{ $text('admin.media.no-results') }}</p>
+</dialog>
 </body>
 </html>

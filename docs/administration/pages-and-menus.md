@@ -31,7 +31,11 @@ publicadas.
 En la pantalla de edición se gestionan, por idioma:
 
 - el `title` y el `slug`;
-- el contenido editorial del editor de texto enriquecido (clave `body.content`);
+- los campos tipados declarados por el tipo de contenido:
+  - `rich-text` muestra `hero.media` (selector de Media, opcional) y
+    `body.content` (editor de texto enriquecido);
+  - `system.static` muestra `heading` y `message` (texto) e `image` (selector de
+    Media, opcional), con fallback al catálogo Base cuando no hay contenido;
 - la publicación y la despublicación.
 
 Con hasta cinco idiomas instalados, las traducciones se cambian mediante
@@ -140,3 +144,22 @@ misma validación y sanitización. Si el sanitizador del servidor no está
 disponible, el guardado se bloquea y no se acepta HTML sin procesar. Los assets
 del editor se cargan únicamente en las pantallas que lo necesitan; la web pública
 no los descarga.
+
+Los marcadores `<cms-embed>` insertados se muestran dentro del editor como una
+tarjeta visual con la miniatura y el nombre de la Media; si la Media ya no está
+disponible se muestra una tarjeta placeholder con su `public_id`. El marcador
+almacenado no cambia y el render público sigue sustituyéndolo por el `<picture>`
+real.
+
+## Selector de Media
+
+Los campos `media` y el botón de inserción de TinyMCE comparten un único selector
+de Media. Al pulsar **Select media** se abre un diálogo con búsqueda por nombre,
+`public_id` y texto alternativo; al elegir una opción, el campo guarda su
+`public_id` y muestra una miniatura con su nombre, y TinyMCE inserta el marcador
+`<cms-embed data-type="media.image" data-ref="..." data-variant="default"></cms-embed>`.
+Sin JavaScript, el campo sigue siendo un `input` editable y el botón de inserción
+no aparece. La lista se obtiene de `/admin/media/options`, una ruta de solo
+lectura protegida para el superadministrador que no expone claves internas de
+almacenamiento. El campo `media` permite sustituir la Media y, si es opcional,
+vaciarla con **Clear**.

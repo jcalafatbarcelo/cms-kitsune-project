@@ -5,6 +5,7 @@ namespace Modules\Media\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\Admin\AdminPresentation;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,6 +23,7 @@ use Modules\Media\Exceptions\MediaOperationException;
 use Modules\Media\Models\Media;
 use Modules\Media\Models\MediaSource;
 use Modules\Media\Services\MediaManager;
+use Modules\Media\Services\MediaOptionResolver;
 use Modules\Media\Services\MediaUrlGenerator;
 use RuntimeException;
 use Throwable;
@@ -31,7 +33,19 @@ class MediaController extends Controller
     public function __construct(
         private readonly MediaManager $media,
         private readonly MediaUrlGenerator $urls,
+        private readonly MediaOptionResolver $options,
     ) {}
+
+    public function options(): JsonResponse
+    {
+        try {
+            $media = $this->options->options($this->defaultLocale());
+        } catch (RuntimeException) {
+            $media = [];
+        }
+
+        return response()->json(['media' => $media]);
+    }
 
     public function index(AdminPresentation $presentation): Response
     {

@@ -32,14 +32,37 @@ Un identificador de tipo desconocido, duplicado o con un proveedor inválido
 produce un error controlado; el contenido no se reinterpreta ni se elige un tipo
 alternativo.
 
+### Campos tipados
+
+Un `ContentType` declara sus campos con `fields(): list<ContentField>`. Cada
+`ContentField` tiene una clave jerárquica, un tipo (`text`, `rich-text` o
+`media`), la obligatoriedad y la clave de etiqueta del `UI catalog` para el
+backoffice. El tipo `rich-text` declara `hero.media` (`media`, opcional) y
+`body.content` (`rich-text`); el tipo de sistema `system.static` declara
+`heading` y `message` (`text`, obligatorios) e `image` (`media`, opcional). La
+clave `contentKey()` sigue devolviendo la clave editorial principal
+(`body.content` para `rich-text`, `null` para `system.static`) por compatibilidad
+con `PageManager::setContent()` y las pruebas existentes.
+
 ## Contenido editorial
 
 Cada `PageTranslation` guarda cero o más contenidos identificados por clave. La
 clave usa segmentos ASCII en minúscula separados por puntos (por ejemplo
 `body.content`), sin `::`, sin segmentos vacíos y con un máximo de 255
-caracteres. En este incremento todo valor es HTML de un único editor y se
-sanitiza en el servidor antes de persistirse; el HTML original no se conserva. El
-límite de aplicación para `body.content` es 4 MiB medidos en bytes.
+caracteres. Los valores se validan por el tipo del campo y se sanitizan en el
+servidor antes de persistirse; el HTML original no se conserva. El límite de
+aplicación para un campo `rich-text` es 4 MiB y para un campo `text` 64 KiB
+medidos en bytes.
+
+`PageManager::saveFields($pageId, $locale, $slug, $title, $values)` valida y
+persiste el título, el slug y los campos enviados de forma atómica. Una clave no
+declarada, un valor no válido o una auditoría fallida revierte toda la
+traducción sin cambios parciales. Un campo `text` rechaza HTML y controles
+Unicode; un campo `rich-text` normaliza los marcadores `cms-embed`, los revalida
+y sanitiza con el editor del tipo; un campo `media` exige un `public_id` ULID
+existente. Los campos opcionales vacíos eliminan la fila. La auditoría registra
+la clave afectada sin el HTML completo. `fieldValue($pageId, $locale, $key)`
+devuelve el valor crudo almacenado (o `null`) sin el fallback `base`/`key`.
 
 La entrada Vite `resources/js/admin/page-edit.js` coordina la selección de una
 traducción y el ciclo de TinyMCE. Solo crea editores en el panel activo; antes de
@@ -57,6 +80,48 @@ El fallback de contenido reutiliza el modo global de `UI catalogs`: en modo
 `base`, una clave ausente o vacía resuelve el idioma predeterminado de frontend y
 después la clave literal; en modo `key`, solo la clave literal. El idioma de
 fallback sigue dinámicamente el predeterminado de frontend.
+
+## Embeds de Media
+
+Pages registra el tipo de embed `media.image` como adaptador de lectura de Media.
+La referencia es el `public_id` ULID estable; el payload tipado contiene
+`public_id`, `alt`, `title`, `sources` y `fallback` resueltos con `MediaRenderData`
+en el locale del render y el idioma predeterminado de frontend como fallback.
+Media no depende de Pages: `MediaImageResolver` (en Pages) es el único punto que
+consulta `Media`/`MediaRenderData`. Si la Media no existe o fue eliminada, el
+embed se resuelve como degradado y la vista Base muestra el placeholder.
+
+`EmbedType::resolve()` recibe ahora la referencia, el locale y el locale
+predeterminado; `EmbedResolver` y `EmbedHtmlRenderer` los propagan desde el render
+público. El registro sigue siendo por código confiable con metadatos
+declarativos (`identifier()`, `variants()`, `defaultVariant()` y `resolve()`), sin
+manifiestos JSON por hash. `media.image` declara una única variante `default`; una
+variante desconocida cae a la variante por defecto y la presentación por defecto
+ocupa el ancho del contenedor con `object-fit: cover`.
+
+El marcador `<cms-embed data-type="media.image" data-ref="..." data-variant="default"></cms-embed>`
+es el único HTML almacenado para una imagen; no se guardan URLs, `<picture>` ni
+datos de presentación. La vista Base `public.embed.default` despacha el tipo
+validado a su parcial `public.embed.media-image`, que reutiliza la representación
+`<picture>` de Media (`public.media.picture-image`) sin duplicar URLs ni
+prioridades. En el editor TinyMCE el marcador se presenta como una tarjeta con
+miniatura y nombre de la Media mediante `content_style` y las opciones cargadas
+del selector; no modifica el marcador almacenado.
+
+## Render público de campos
+
+`PublicPageResolver` entrega a la presentación `public.page.standard` un mapa
+tipado `$fields` con los valores resueltos de cada campo declarado y mantiene
+`$content` como la clave editorial principal renderizada (`body.content`), por
+compatibilidad con templates existentes. Un campo `text` es el valor crudo
+(escapado en la vista); un campo `rich-text` es el HTML sanitizado con sus embeds
+ya sustituidos; un campo `media` es un `ResolvedEmbed` o `null` cuando no hay
+valor. Un campo `media` sin valor no renderiza nada; una referencia guardada a una
+Media eliminada se degrada al placeholder. `system.static` usa `heading`,
+`message` e `image` con fallback al catálogo Base para `heading`/`message`, y
+`rich-text` renderiza `hero.media` opcional y `body.content`. La vista distingue
+el tipo por el valor de `$content`/`$fields`, sin consultar modelos ni parsear
+Blade.
 
 ## Home y publicación
 
@@ -122,6 +187,11 @@ por último, el predeterminado de frontend. Las URLs explícitas y las rutas sin
 prefijo distintas de `/` actualizan la sesión según su idioma representado. Las
 redirecciones de negociación, sesión y alias de idioma incluyen
 `Cache-Control: private, no-store`; las normalizaciones sintácticas de barra
-final usan `301`. La negociación acepta solo idiomas base ISO 639-1 de dos letras
+final usan `301`.
+
+Las rutas públicas aplican `EncryptCookies` y `AddQueuedCookiesToResponse` antes
+de `StartSession` para leer y escribir la cookie de sesión cifrada sin
+sobrescribir la sesión administrativa cuando se visita una página pública en el
+mismo navegador. La negociación acepta solo idiomas base ISO 639-1 de dos letras
 y regiones alfabéticas opcionales de dos letras, e ignora preferencias con
 `q=0` y etiquetas fuera de ese contrato. No se crea una cookie persistente.

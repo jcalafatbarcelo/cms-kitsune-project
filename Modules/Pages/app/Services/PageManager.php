@@ -13,17 +13,22 @@ use Modules\Core\Template\Models\CmsTemplate;
 use Modules\Core\Template\Models\CmsTemplateSetting;
 use Modules\Core\Template\Services\TemplatePresentationResolver;
 use Modules\Core\Template\Services\TemplateUiCatalogs;
+use Modules\Media\Models\Media;
 use Modules\Pages\Contracts\ContentType;
 use Modules\Pages\Contracts\HomePageLocator;
 use Modules\Pages\Contracts\MenuReferenceResolver;
+use Modules\Pages\Enums\ContentFieldType;
 use Modules\Pages\Exceptions\PageOperationException;
 use Modules\Pages\Models\Page;
 use Modules\Pages\Models\PageTranslation;
 use Modules\Pages\Models\PageTranslationContent;
+use Modules\Pages\Support\ContentField;
 
 class PageManager
 {
     private const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
+
+    private const MAX_TEXT_FIELD_BYTES = 65535;
 
     public function __construct(
         private readonly TemplateUiCatalogs $templateUi,
@@ -223,6 +228,54 @@ class PageManager
         }, attempts: 5);
     }
 
+    /**
+     * Validate and persist the typed fields declared by the page content type.
+     * The title, slug and every submitted field are committed atomically: an
+     * undeclared key, an invalid value or a failed audit rolls back the whole
+     * translation without persisting partial changes.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function saveFields(int $pageId, string $locale, string $slug, string $title, array $values): PageTranslation
+    {
+        try {
+            return DB::transaction(function () use ($pageId, $locale, $slug, $title, $values) {
+                $translation = $this->updateTranslation($pageId, $locale, $slug, $title);
+                $type = $this->types->get($translation->page->content_type);
+
+                foreach ($values as $key => $value) {
+                    if (! is_string($key) || $type->field($key) === null) {
+                        throw new PageOperationException("Content field [$key] is not declared for [{$type->identifier()}].");
+                    }
+                    if ($value !== null && ! is_string($value)) {
+                        throw new PageOperationException("Content field [$key] must be a string.");
+                    }
+                }
+
+                foreach ($type->fields() as $field) {
+                    if (! array_key_exists($field->key, $values)) {
+                        continue;
+                    }
+                    $this->saveField($translation, $type, $field, $values[$field->key]);
+                }
+
+                return $translation;
+            }, attempts: 5);
+        } catch (QueryException $exception) {
+            $this->throwExpectedConstraintError($exception);
+        }
+    }
+
+    /**
+     * Raw stored value for a field key, without the base/key fallback applied
+     * by content(). Returns null when the translation has no stored value or
+     * the value is empty.
+     */
+    public function fieldValue(int $pageId, string $locale, string $key): ?string
+    {
+        return $this->rawContent($pageId, $locale, $key);
+    }
+
     public function changeTemplate(int $pageId, ?string $templateIdentifier): void
     {
         DB::transaction(function () use ($pageId, $templateIdentifier) {
@@ -357,13 +410,16 @@ class PageManager
     private function saveContent(PageTranslation $translation, string $key, string $html): PageTranslationContent
     {
         $this->validateContentKey($key);
-        if (strlen($html) > self::MAX_CONTENT_BYTES) {
-            throw new PageOperationException('The content exceeds the 4 MiB limit.');
-        }
-        $html = $this->embedMarkers->normalize($html);
-        $this->embedMarkers->parse($html);
         $type = $this->types->get($translation->page->content_type);
-        $sanitized = $this->sanitizer->sanitize($type, $html);
+        $field = $type->field($key);
+        if ($field === null) {
+            throw new PageOperationException("Content key [$key] is not declared for [{$type->identifier()}].");
+        }
+        if ($field->type !== ContentFieldType::RichText) {
+            throw new PageOperationException("Content key [$key] is not a rich-text field.");
+        }
+
+        $sanitized = $this->validateRichTextField($type, $field, $html);
         $before = $this->contentState($translation, $key);
         $content = PageTranslationContent::query()->updateOrCreate(
             ['page_translation_id' => $translation->id, 'key' => $key],
@@ -372,6 +428,103 @@ class PageManager
         $this->audit->record('page.content.save', 'page_translation_content', $content->id, $before, $this->contentState($translation, $key));
 
         return $content;
+    }
+
+    private function saveField(PageTranslation $translation, ContentType $type, ContentField $field, mixed $raw): void
+    {
+        $value = $raw === null ? '' : (string) $raw;
+        $normalized = $this->validateFieldValue($type, $field, $value);
+
+        if ($normalized === null) {
+            $row = PageTranslationContent::query()
+                ->where('page_translation_id', $translation->id)
+                ->where('key', $field->key)
+                ->first();
+            if ($row !== null) {
+                $this->audit->record('page.content.save', 'page_translation_content', $row->id, $this->contentState($translation, $field->key), null);
+                $row->delete();
+            }
+
+            return;
+        }
+
+        $before = $this->contentState($translation, $field->key);
+        $content = PageTranslationContent::query()->updateOrCreate(
+            ['page_translation_id' => $translation->id, 'key' => $field->key],
+            ['content' => $normalized],
+        );
+        $this->audit->record('page.content.save', 'page_translation_content', $content->id, $before, $this->contentState($translation, $field->key));
+    }
+
+    private function validateFieldValue(ContentType $type, ContentField $field, string $value): ?string
+    {
+        return match ($field->type) {
+            ContentFieldType::Text => $this->validateTextField($field, $value),
+            ContentFieldType::RichText => $this->validateRichTextField($type, $field, $value),
+            ContentFieldType::Media => $this->validateMediaField($field, $value),
+        };
+    }
+
+    private function validateTextField(ContentField $field, string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            if ($field->required) {
+                throw new PageOperationException("The field [{$field->key}] is required.");
+            }
+
+            return null;
+        }
+
+        if ($field->multiline) {
+            $value = preg_replace("/\r\n|\r/", "\n", $value);
+        }
+
+        $forbidden = $field->multiline
+            ? '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{2028}\x{2029}]/u'
+            : '/[\x00-\x1F\x7F\x{2028}\x{2029}]/u';
+
+        if (! mb_check_encoding($value, 'UTF-8')
+            || str_contains($value, '<')
+            || str_contains($value, '>')
+            || preg_match($forbidden, $value) === 1) {
+            throw new PageOperationException("The field [{$field->key}] contains unsupported content.");
+        }
+
+        if (strlen($value) > self::MAX_TEXT_FIELD_BYTES) {
+            throw new PageOperationException("The field [{$field->key}] is too long.");
+        }
+
+        return $value;
+    }
+
+    private function validateRichTextField(ContentType $type, ContentField $field, string $value): string
+    {
+        if (strlen($value) > self::MAX_CONTENT_BYTES) {
+            throw new PageOperationException('The content exceeds the 4 MiB limit.');
+        }
+        $value = $this->embedMarkers->normalize($value);
+        $this->embedMarkers->parse($value);
+
+        return $this->sanitizer->sanitize($type, $value);
+    }
+
+    private function validateMediaField(ContentField $field, string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            if ($field->required) {
+                throw new PageOperationException("The field [{$field->key}] is required.");
+            }
+
+            return null;
+        }
+
+        if (preg_match('/^[0-9a-hjkmnp-tv-z]{26}$/D', $value) !== 1 || ! Media::query()->where('public_id', $value)->exists()) {
+            throw new PageOperationException("The field [{$field->key}] references a media that does not exist.");
+        }
+
+        return $value;
     }
 
     private function template(?string $identifier): CmsTemplate

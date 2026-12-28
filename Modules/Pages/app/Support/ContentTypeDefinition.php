@@ -7,6 +7,9 @@ use Modules\Pages\Contracts\SanitizationPolicy;
 
 final readonly class ContentTypeDefinition implements ContentType
 {
+    /**
+     * @param  list<ContentField>  $fields
+     */
     public function __construct(
         private string $identifier,
         private string $name,
@@ -14,6 +17,7 @@ final readonly class ContentTypeDefinition implements ContentType
         private bool $isSystem,
         private SanitizationPolicy $policy,
         private ?string $contentKey = null,
+        private array $fields = [],
     ) {}
 
     public function identifier(): string
@@ -44,5 +48,21 @@ final readonly class ContentTypeDefinition implements ContentType
     public function policy(): SanitizationPolicy
     {
         return $this->policy;
+    }
+
+    public function fields(): array
+    {
+        return $this->fields;
+    }
+
+    public function field(string $key): ?ContentField
+    {
+        foreach ($this->fields as $field) {
+            if ($field->key === $key) {
+                return $field;
+            }
+        }
+
+        return null;
     }
 }

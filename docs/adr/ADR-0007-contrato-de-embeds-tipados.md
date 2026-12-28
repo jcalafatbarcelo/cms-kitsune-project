@@ -1,8 +1,8 @@
 # ADR-0007: Contrato de embeds tipados y presentación de Media
 
 - **Fecha:** 2026-12-27 23:48 UTC
-- **Última actualización:** 2026-12-27 23:48 UTC
-- **Estado:** Propuesto
+- **Última actualización:** 2026-12-27 23:59 UTC
+- **Estado:** Aceptado
 - **Autores:** Responsable del proyecto y OpenCode (asistencia de redacción)
 - **Reemplaza a:** No aplica
 - **Reemplazado por:** No aplica
