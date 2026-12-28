@@ -8,6 +8,38 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Añadido
 
+- Contrato de embeds tipados y campos de Page (ADR-0007): registro por código
+  confiable de tipos de embed con metadatos declarativos y resolución con locale
+  y locale predeterminado (`EmbedType::resolve()`). Pages registra el embed
+  `media.image` como adaptador de lectura de Media sobre `MediaRenderData`, con
+  referencia `public_id` ULID, payload tipado (`public_id`, `alt`, `title`,
+  `sources`, `fallback`), variante única `default` y degradación al placeholder
+  cuando la Media no existe o fue eliminada. La vista Base `public.embed.default`
+  despacha el tipo validado a su parcial `public.embed.media-image`, que reutiliza
+  la representación `<picture>` de Media (`public.media.picture-image`); TinyMCE
+  conserva `cms-embed` y añade un botón de inserción que genera el marcador
+  `<cms-embed data-type="media.image" data-ref data-variant="default">` mediante
+  el selector reutilizable.
+
+- Campos tipados por content type (`text`, `rich-text`, `media`) declarados con
+  `ContentField` y validados/persistidos por `PageManager::saveFields()` de forma
+  atómica en `page_translation_contents` sin migración de esquema. `rich-text`
+  declara `hero.media` (opcional) y `body.content`; `system.static` declara
+  `heading`, `message` e `image` (opcional) con fallback al catálogo Base y sin
+  ser seleccionable al crear Pages. La edición de Page renderiza un formulario
+  uniforme y el render público entrega un mapa tipado de campos resueltos con
+  `$content` compatible. Las referencias `media` deben existir al guardar y una
+  Media eliminada degrada al placeholder.
+
+- Selector de Media reutilizable (parcial Blade
+  `cms-template-base::system.admin._media-field` y
+  `resources/js/admin/media-selector.js`) alimentado por la ruta administrativa
+  `GET /admin/media/options`, protegida por superadministrador y de solo lectura,
+  que expone opciones de perfil `content` (`public_id`, nombre, dimensiones,
+  miniatura y metadatos) sin claves internas de almacenamiento. Lo reutilizan el
+  campo `media` y TinyMCE, con búsqueda accesible y degradación a un input sin
+  JavaScript.
+
 - El alta de Media (`/admin/media/new`) usa fuentes de art direction por
   breakpoint de la metodología CSS (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`,
   `xl`) y `none` sin breakpoint, además del archivo original `default`
@@ -268,6 +300,16 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Fijado
 
+- Corregido el selector de Media: al elegir una opción se aplica al campo
+  correspondiente en lugar de cerrarse sin guardar; la petición de opciones envía
+  credenciales de mismo origen y el diálogo tolera payloads inválidos.
+- Añadida la previsualización visual de los embeds `media.image` en TinyMCE con
+  miniatura, nombre de la Media y placeholder degradado, manteniendo el marcador
+  `<cms-embed>` como único HTML almacenado.
+- Corregida la ruta pública de Pages para descifrar la cookie de sesión antes de
+  iniciar sesión, evitando que visitar una página pública sobrescriba la sesión
+  administrativa.
+
 - Endurecida la capa de overrides: invalidación por cambios en el `en` del
   propietario aunque la caché esté caliente, reutilización acotada de snapshots,
   tratamiento de caché malformada como miss, reserva del identificador `core`
@@ -297,6 +339,10 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Seguridad
 
+- Actualizados `egulias/email-validator` a `4.0.7` y `league/commonmark` a
+  `2.12.0`, corrigiendo los advisories `PKSA-q5t3-8g8c-p7t9`,
+  `PKSA-vkg8-98zx-4wms` y `PKSA-xfng-ksst-nh51` y restableciendo
+  `Composer security audit`.
 - Actualizado `laravel/framework` a `v13.44.1` para corregir
   `CVE-2026-142610`, relacionado con el agotamiento de recursos en la validación
   numérica.
@@ -330,4 +376,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-27 23:21 UTC
+Fecha de última modificación: 2026-12-28 22:48 UTC

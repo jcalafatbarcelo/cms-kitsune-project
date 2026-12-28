@@ -13,6 +13,7 @@ use Modules\Pages\Services\ContentEditorRegistry;
 use Modules\Pages\Services\ContentSanitizer;
 use Modules\Pages\Services\PageManager;
 use Modules\Pages\Services\PublicPageResolver;
+use Modules\Pages\Support\ContentField;
 use Modules\Pages\Support\SanitizationPolicyValue;
 use Modules\RichText\RichTextType;
 use Modules\TinyMCE\Services\TinymceEditor;
@@ -79,6 +80,16 @@ test('the server sanitizer is required and missing sanitizers block saving', fun
         public function policy(): SanitizationPolicy
         {
             return new SanitizationPolicyValue([]);
+        }
+
+        public function fields(): array
+        {
+            return [];
+        }
+
+        public function field(string $key): ?ContentField
+        {
+            return null;
         }
     };
 

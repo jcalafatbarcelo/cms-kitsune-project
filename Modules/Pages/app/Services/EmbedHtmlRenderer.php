@@ -20,7 +20,7 @@ class EmbedHtmlRenderer
         private readonly TemplateUiCatalogs $templateUi,
     ) {}
 
-    public function render(string $html, CmsTemplate $effectiveTemplate, string $locale): string
+    public function render(string $html, CmsTemplate $effectiveTemplate, string $locale, ?string $defaultLocale = null): string
     {
         if ($html === '' || ! str_contains($html, '<cms-embed')) {
             return $html;
@@ -29,7 +29,7 @@ class EmbedHtmlRenderer
         $html = $this->parser->normalize($html);
 
         try {
-            $resolved = $this->resolver->resolve($html);
+            $resolved = $this->resolver->resolve($html, $locale, $defaultLocale);
         } catch (PageOperationException) {
             return $this->substitute($html, []);
         }

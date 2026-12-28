@@ -15,6 +15,7 @@ use Modules\Core\Template\Services\TemplateUiCatalogs;
 use Modules\Navigation\Services\MenuManager;
 use Modules\Pages\Contracts\ContentType;
 use Modules\Pages\Contracts\SanitizationPolicy;
+use Modules\Pages\Enums\ContentFieldType;
 use Modules\Pages\Exceptions\PageOperationException;
 use Modules\Pages\Models\Page;
 use Modules\Pages\Models\PageTranslation;
@@ -22,6 +23,7 @@ use Modules\Pages\Models\PageTranslationContent;
 use Modules\Pages\Services\ContentTypeRegistry;
 use Modules\Pages\Services\PageManager;
 use Modules\Pages\Services\PublicPageResolver;
+use Modules\Pages\Support\ContentField;
 use Modules\Pages\Support\SanitizationPolicyValue;
 
 uses(RefreshDatabase::class);
@@ -195,6 +197,16 @@ test('content types are immutable, validated and not selectable when system', fu
         {
             return new SanitizationPolicyValue([]);
         }
+
+        public function fields(): array
+        {
+            return [];
+        }
+
+        public function field(string $key): ?ContentField
+        {
+            return null;
+        }
     };
 
     expect(fn () => $registry->register($duplicate))->toThrow(PageOperationException::class, 'already registered');
@@ -307,6 +319,22 @@ test('an external registered type supplies its editor content key and renders wi
         public function policy(): SanitizationPolicy
         {
             return new SanitizationPolicyValue(['p' => []]);
+        }
+
+        public function fields(): array
+        {
+            return [new ContentField('article.content', ContentFieldType::RichText, true, 'admin.pages.fields.body-content')];
+        }
+
+        public function field(string $key): ?ContentField
+        {
+            foreach ($this->fields() as $field) {
+                if ($field->key === $key) {
+                    return $field;
+                }
+            }
+
+            return null;
         }
     });
     $pages = app(PageManager::class);

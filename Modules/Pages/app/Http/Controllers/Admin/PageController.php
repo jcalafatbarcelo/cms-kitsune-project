@@ -9,13 +9,18 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Modules\Core\Language\Models\Language;
+use Modules\Core\Language\Models\LanguageSetting;
 use Modules\Core\Template\Enums\CmsPresentation;
 use Modules\Core\Template\Models\CmsTemplate;
+use Modules\Media\Models\Media;
+use Modules\Media\Services\MediaOptionResolver;
 use Modules\Pages\Contracts\HomePageLocator;
+use Modules\Pages\Enums\ContentFieldType;
 use Modules\Pages\Exceptions\PageOperationException;
 use Modules\Pages\Models\Page;
 use Modules\Pages\Services\ContentTypeRegistry;
 use Modules\Pages\Services\PageManager;
+use RuntimeException;
 
 class PageController extends Controller
 {
@@ -23,6 +28,7 @@ class PageController extends Controller
         private readonly PageManager $pages,
         private readonly ContentTypeRegistry $types,
         private readonly HomePageLocator $homes,
+        private readonly MediaOptionResolver $mediaOptionResolver,
     ) {}
 
     public function index(AdminPresentation $presentation): Response
@@ -76,8 +82,8 @@ class PageController extends Controller
 
         return $presentation->render(CmsPresentation::SystemAdminPagesEdit, data: array_merge($this->listData($pageId), [
             'page' => $page,
-            'contentKey' => $this->types->get($page->content_type)->contentKey(),
-            'editor' => $this->types->get($page->content_type)->editor(),
+            'contentType' => $this->types->get($page->content_type),
+            'mediaOptions' => $this->mediaOptions($page),
         ]));
     }
 
@@ -87,6 +93,7 @@ class PageController extends Controller
             'locale' => ['required', 'string'],
             'slug' => ['required', 'string'],
             'title' => ['required', 'string'],
+            'fields' => ['nullable', 'array'],
             'content' => ['nullable', 'string'],
         ]);
         if ($validator->fails()) {
@@ -94,9 +101,13 @@ class PageController extends Controller
         }
 
         $data = $validator->validated();
+        $values = is_array($data['fields'] ?? null) ? $data['fields'] : [];
+        if (($data['content'] ?? null) !== null && ! array_key_exists('body.content', $values)) {
+            $values['body.content'] = (string) $data['content'];
+        }
 
         try {
-            $this->pages->updateTranslationAndContent($pageId, $data['locale'], $data['slug'], $data['title'], $data['content'] ?? null);
+            $this->pages->saveFields($pageId, $data['locale'], $data['slug'], $data['title'], $values);
         } catch (PageOperationException $exception) {
             return $this->detailError($pageId, 'operation', $exception->getMessage());
         }
@@ -195,6 +206,52 @@ class PageController extends Controller
     private function detailError(int $pageId, string $field, string $message): RedirectResponse
     {
         return redirect()->route('admin.pages.edit', $pageId)->withInput()->withErrors([$field => $message]);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private function mediaOptions(Page $page): array
+    {
+        $mediaKeys = array_map(
+            fn ($field) => $field->key,
+            array_filter($this->types->get($page->content_type)->fields(), fn ($field) => $field->type === ContentFieldType::Media),
+        );
+        if ($mediaKeys === []) {
+            return [];
+        }
+
+        $publicIds = [];
+        foreach ($page->translations as $translation) {
+            foreach ($translation->contents as $content) {
+                if (in_array($content->key, $mediaKeys, true) && is_string($content->content) && $content->content !== '') {
+                    $publicIds[$content->content] = true;
+                }
+            }
+        }
+        if (is_array(old('fields'))) {
+            foreach (old('fields') as $value) {
+                if (is_string($value) && $value !== '') {
+                    $publicIds[$value] = true;
+                }
+            }
+        }
+        if ($publicIds === []) {
+            return [];
+        }
+
+        $locale = LanguageSetting::query()->with('frontendDefaultLanguage')->findOrFail(1)->frontendDefaultLanguage->locale;
+        $options = [];
+        foreach (Media::query()->whereIn('public_id', array_keys($publicIds))->get() as $media) {
+            try {
+                $option = $this->mediaOptionResolver->option($media, $locale);
+            } catch (RuntimeException) {
+                $option = null;
+            }
+            if ($option !== null) {
+                $options[$media->public_id] = $option;
+            }
+        }
+
+        return $options;
     }
 
     /** @return array<int, int> */

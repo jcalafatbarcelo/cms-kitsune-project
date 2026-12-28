@@ -4,6 +4,8 @@ namespace Modules\RichText;
 
 use Modules\Pages\Contracts\ContentType;
 use Modules\Pages\Contracts\SanitizationPolicy;
+use Modules\Pages\Enums\ContentFieldType;
+use Modules\Pages\Support\ContentField;
 use Modules\Pages\Support\SanitizationPolicyValue;
 
 final class RichTextType implements ContentType
@@ -51,5 +53,24 @@ final class RichTextType implements ContentType
             'a' => ['href', 'title', 'rel'],
             'cms-embed' => ['data-type', 'data-ref', 'data-variant'],
         ], ['http', 'https', 'mailto'], true);
+    }
+
+    public function fields(): array
+    {
+        return [
+            new ContentField('hero.media', ContentFieldType::Media, false, 'admin.pages.fields.hero-media'),
+            new ContentField(self::CONTENT_KEY, ContentFieldType::RichText, false, 'admin.pages.fields.body-content'),
+        ];
+    }
+
+    public function field(string $key): ?ContentField
+    {
+        foreach ($this->fields() as $field) {
+            if ($field->key === $key) {
+                return $field;
+            }
+        }
+
+        return null;
     }
 }

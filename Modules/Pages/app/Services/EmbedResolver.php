@@ -13,15 +13,15 @@ class EmbedResolver
     ) {}
 
     /** @return list<ResolvedEmbed> */
-    public function resolve(string $html): array
+    public function resolve(string $html, string $locale, ?string $defaultLocale = null): array
     {
         return array_map(
-            fn (EmbedMarker $marker) => $this->resolveMarker($marker),
+            fn (EmbedMarker $marker) => $this->resolveMarker($marker, $locale, $defaultLocale),
             $this->parser->parse($html),
         );
     }
 
-    private function resolveMarker(EmbedMarker $marker): ResolvedEmbed
+    private function resolveMarker(EmbedMarker $marker, string $locale, ?string $defaultLocale): ResolvedEmbed
     {
         if (! $this->registry->has($marker->type)) {
             return ResolvedEmbed::degraded($marker->type, $marker->variant ?? 'default');
@@ -31,7 +31,7 @@ class EmbedResolver
         $variant = $marker->variant !== null && in_array($marker->variant, $type->variants(), true)
             ? $marker->variant
             : $type->defaultVariant();
-        $payload = $type->resolve($marker->reference);
+        $payload = $type->resolve($marker->reference, $locale, $defaultLocale);
         if ($payload === null) {
             return ResolvedEmbed::degraded($type->identifier(), $variant);
         }

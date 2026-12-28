@@ -144,8 +144,10 @@ añade desde la edición.
 
 Orden acordado:
 
-1. **Embed de imagen en rich-text y campos tipados de Page.** Se abordará en una
-   rama nueva posterior; incluirá su propia Spec y el ADR de embeds.
+1. **Embed de imagen en rich-text y campos tipados de Page — Completado.**
+   Materializado mediante `SPEC-page-media-embeds-and-fields` (Completada),
+   `ADR-0007` (Aceptado) y la rama `module/page-media-embeds`, pendiente de
+   integración en `main`.
    - Tipo de embed `media.image` (nombre semántico; el render actual es
      `<picture>`), con variantes de diseño, `EmbedType` registrado, vista Base
      del embed, selector de Media en TinyMCE y ADR de embeds por ser Media el
@@ -165,6 +167,15 @@ Orden acordado:
 3. **Bloque SEO/OpenGraph** después de PageBuilder: `og_media_id`, selector
    limitado a Media con perfil `opengraph`, metaetiquetas y
    `MediaRenderData::openGraph()`.
+
+`SPEC-page-media-embeds-and-fields` (Completada) y `ADR-0007` (Aceptado)
+materializan el orden 1: el embed `media.image` como adaptador de lectura de
+Media, los campos tipados `text`/`rich-text`/`media` por content type, el
+selector de Media reutilizable (campo y TinyMCE) y el render público de campos
+con fallback Base y degradación al placeholder. La implementación está validada
+funcionalmente en la rama `module/page-media-embeds`, pendiente de integración
+en `main`; la fundación de PageBuilder (orden 2) y el bloque SEO/OpenGraph
+(orden 3) siguen previstos y requieren sus propias Specs.
 
 ## Dependencias de localización
 

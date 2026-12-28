@@ -9,10 +9,16 @@
 <body>
 <main>
     @if($content !== null)
+        @if(($fields['hero.media'] ?? null) !== null)
+            <x-cms-embed :embed="$fields['hero.media']" :effective-template="$effectiveTemplate" :locale="$locale" />
+        @endif
         <article>{!! $content !!}</article>
     @else
-        <h1>{{ $templateUi->text($effectiveTemplate, $presentationTemplate, 'page.home.under-construction.heading', $locale) }}</h1>
-        <p>{{ $templateUi->text($effectiveTemplate, $presentationTemplate, 'page.home.under-construction.message', $locale) }}</p>
+        <h1>{{ $fields['heading'] ?? $templateUi->text($effectiveTemplate, $presentationTemplate, 'page.home.under-construction.heading', $locale) }}</h1>
+        <p>{{ $fields['message'] ?? $templateUi->text($effectiveTemplate, $presentationTemplate, 'page.home.under-construction.message', $locale) }}</p>
+        @if(($fields['image'] ?? null) !== null)
+            <x-cms-embed :embed="$fields['image']" :effective-template="$effectiveTemplate" :locale="$locale" />
+        @endif
     @endif
 </main>
 </body>

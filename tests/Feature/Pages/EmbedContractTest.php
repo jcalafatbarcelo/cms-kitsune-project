@@ -46,13 +46,13 @@ test('a registered embed type resolves a typed payload with a validated design v
             return 'inline';
         }
 
-        public function resolve(string $reference): ?array
+        public function resolve(string $reference, string $locale, ?string $defaultLocale = null): ?array
         {
             return ['reference' => $reference, 'kind' => 'video'];
         }
     });
 
-    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.video" data-ref="abc" data-variant="modal"></cms-embed>');
+    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.video" data-ref="abc" data-variant="modal"></cms-embed>', 'en');
 
     expect($resolved)->toHaveCount(1)
         ->and($resolved[0])->toBeInstanceOf(ResolvedEmbed::class)
@@ -62,7 +62,7 @@ test('a registered embed type resolves a typed payload with a validated design v
 });
 
 test('an unknown embed type or unresolvable reference degrades without exposing internals', function () {
-    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="unknown.type" data-ref="abc"></cms-embed>');
+    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="unknown.type" data-ref="abc"></cms-embed>', 'en');
 
     expect($resolved[0]->degraded)->toBeTrue()
         ->and($resolved[0]->type)->toBe('unknown.type');
@@ -85,13 +85,13 @@ test('an unknown embed type or unresolvable reference degrades without exposing 
             return 'default';
         }
 
-        public function resolve(string $reference): ?array
+        public function resolve(string $reference, string $locale, ?string $defaultLocale = null): ?array
         {
             return null;
         }
     });
 
-    $unresolvable = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.broken" data-ref="missing"></cms-embed>');
+    $unresolvable = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.broken" data-ref="missing"></cms-embed>', 'en');
 
     expect($unresolvable[0]->degraded)->toBeTrue()
         ->and($unresolvable[0]->payload)->toBeNull();
@@ -116,13 +116,13 @@ test('an invalid variant falls back to the default variant', function () {
             return 'inline';
         }
 
-        public function resolve(string $reference): ?array
+        public function resolve(string $reference, string $locale, ?string $defaultLocale = null): ?array
         {
             return ['reference' => $reference];
         }
     });
 
-    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.video" data-ref="abc" data-variant="not-listed"></cms-embed>');
+    $resolved = app(EmbedResolver::class)->resolve('<cms-embed data-type="acme.video" data-ref="abc" data-variant="not-listed"></cms-embed>', 'en');
 
     expect($resolved[0]->variant)->toBe('inline');
 });

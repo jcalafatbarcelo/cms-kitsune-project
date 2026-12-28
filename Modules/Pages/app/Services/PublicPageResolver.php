@@ -10,8 +10,13 @@ use Modules\Core\Language\Models\Language;
 use Modules\Core\Language\Models\LanguageSetting;
 use Modules\Core\Localization\Exceptions\CatalogValidationException;
 use Modules\Core\Template\Exceptions\TemplateOperationException;
+use Modules\Core\Template\Models\CmsTemplate;
 use Modules\Core\Template\Services\TemplateUiCatalogs;
+use Modules\Pages\Enums\ContentFieldType;
 use Modules\Pages\Exceptions\PageOperationException;
+use Modules\Pages\Models\PageTranslation;
+use Modules\Pages\Support\ContentField;
+use Modules\Pages\Support\ResolvedEmbed;
 
 class PublicPageResolver
 {
@@ -19,6 +24,7 @@ class PublicPageResolver
         private readonly PageManager $pages,
         private readonly EmbedHtmlRenderer $embeds,
         private readonly ContentTypeRegistry $types,
+        private readonly MediaImageResolver $media,
     ) {}
 
     public function handle(Request $request, string $path = ''): Response|RedirectResponse|View
@@ -67,17 +73,20 @@ class PublicPageResolver
         }
 
         $locale = $language->locale;
+        $defaultLocale = $default->locale;
         $templateUi = app(TemplateUiCatalogs::class);
-        $content = null;
         try {
-            $contentKey = $this->types->get($translation->page->content_type)->contentKey();
+            $type = $this->types->get($translation->page->content_type);
         } catch (PageOperationException) {
             abort(404);
         }
-        if ($contentKey !== null) {
-            $content = $this->pages->content($translation->page_id, $locale, $contentKey);
-            $content = $this->embeds->render($content, $presentation->effectiveTemplate, $locale);
+
+        $fields = [];
+        foreach ($type->fields() as $field) {
+            $fields[$field->key] = $this->resolveField($translation, $field, $locale, $defaultLocale, $presentation->effectiveTemplate);
         }
+        $contentKey = $type->contentKey();
+        $content = $contentKey !== null ? ($fields[$contentKey] ?? null) : null;
 
         return view(
             $presentation->viewName,
@@ -87,9 +96,39 @@ class PublicPageResolver
                 'presentationTemplate' => $presentation->presentationTemplate,
                 'templateUi' => $templateUi,
                 'locale' => $locale,
+                'defaultLocale' => $defaultLocale,
                 'content' => $content,
+                'fields' => $fields,
             ],
         );
+    }
+
+    private function resolveField(PageTranslation $translation, ContentField $field, string $locale, string $defaultLocale, CmsTemplate $template): mixed
+    {
+        return match ($field->type) {
+            ContentFieldType::Text => $this->pages->fieldValue($translation->page_id, $locale, $field->key),
+            ContentFieldType::RichText => $this->embeds->render(
+                $this->pages->content($translation->page_id, $locale, $field->key),
+                $template,
+                $locale,
+                $defaultLocale,
+            ),
+            ContentFieldType::Media => $this->resolveMediaField($translation->page_id, $locale, $field->key, $defaultLocale),
+        };
+    }
+
+    private function resolveMediaField(int $pageId, string $locale, string $key, string $defaultLocale): ?ResolvedEmbed
+    {
+        $publicId = $this->pages->fieldValue($pageId, $locale, $key);
+        if ($publicId === null) {
+            return null;
+        }
+
+        $payload = $this->media->resolve($publicId, $locale, $defaultLocale);
+
+        return $payload === null
+            ? ResolvedEmbed::degraded('media.image', 'default')
+            : new ResolvedEmbed('media.image', 'default', $payload, false);
     }
 
     /** @return array{Language, array<int, string>, string, bool} */

@@ -91,3 +91,19 @@ breakpoints de la metodología (`sm`, `m`, `t`, `nm`, `nt`, `d1`, `d2`, `d3`,
 `xl`) y una fuente `none` sin `media`; no se usa `@custom-media` porque el
 proyecto no garantiza PostCSS. El parcial público se documenta en
 [Media](media.md) y [CMS Templates](cms-templates.md).
+
+## Selector de Media del backoffice
+
+El selector reutilizable vive en `resources/js/admin/media-selector.js` y se
+compone con el parcial Blade `cms-template-base::system.admin._media-field` y un
+`<dialog data-media-picker>` único en la pantalla de edición de Page. Los bloques
+`c-adminmediafield` (campo `media`) y `c-adminmediapicker` (diálogo) se definen en
+`admin.css` con variables de componente y clases `__preview`, `__thumb`,
+`__name`, `__actions`, `__header`, `__list`, `__option` y `__empty`. Siguen
+mobile-first, contraste WCAG AA, foco visible y `aria`/`role` para el diálogo y
+el `listbox`; el campo degrada a un `input` oculto editable sin JavaScript y el
+diálogo no se muestra si no existe. Los hooks JavaScript (`data-media-field`,
+`data-media-picker`, `data-media-option`) no se estilan con clases `js-`.
+La previsualización de los marcadores `media.image` dentro de TinyMCE se
+estiliza con `content_style` y reglas por `public_id` cargadas de
+`media-selector.js`; es una ayuda de edición y no altera el HTML guardado.

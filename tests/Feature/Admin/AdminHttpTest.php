@@ -43,6 +43,22 @@ test('superadministrator logs in with normalized email and logs out with a new s
     expect(session()->get('marker'))->toBeNull()->and(session()->token())->not->toBe($oldToken);
 });
 
+test('visiting a public page preserves the authenticated session cookie', function () {
+    app(SuperAdminBootstrap::class)->create('Administrator', 'admin@example.test', 'Safe-Test-Password9!');
+    $this->post('/admin/login', ['email' => 'admin@example.test', 'password' => 'Safe-Test-Password9!'])
+        ->assertRedirect('/admin');
+
+    $response = $this->get('/');
+    $response->assertOk();
+    foreach ($response->headers->getCookies() as $cookie) {
+        if ($cookie->getName() === config('session.cookie')) {
+            expect($cookie->getValue())->not->toMatch('/^[A-Za-z0-9]{40}$/');
+        }
+    }
+
+    $this->get('/admin')->assertOk()->assertSee('Administration');
+});
+
 test('ordinary users cannot authenticate or reach administrative views', function () {
     $user = User::factory()->create(['email' => 'ordinary@example.test', 'password' => 'Safe-Test-Password9!']);
     $this->post('/admin/login', ['email' => $user->email, 'password' => 'Safe-Test-Password9!'])->assertSessionHasErrors('email');
