@@ -339,6 +339,10 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Seguridad
 
+- Actualizados `egulias/email-validator` a `4.0.7` y `league/commonmark` a
+  `2.12.0`, corrigiendo los advisories `PKSA-q5t3-8g8c-p7t9`,
+  `PKSA-vkg8-98zx-4wms` y `PKSA-xfng-ksst-nh51` y restableciendo
+  `Composer security audit`.
 - Actualizado `laravel/framework` a `v13.44.1` para corregir
   `CVE-2026-142610`, relacionado con el agotamiento de recursos en la validación
   numérica.
@@ -372,4 +376,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-28 22:06 UTC
+Fecha de última modificación: 2026-12-28 22:48 UTC
