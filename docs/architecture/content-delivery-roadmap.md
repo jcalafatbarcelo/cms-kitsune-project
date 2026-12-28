@@ -144,8 +144,10 @@ añade desde la edición.
 
 Orden acordado:
 
-1. **Embed de imagen en rich-text y campos tipados de Page.** Se abordará en una
-   rama nueva posterior; incluirá su propia Spec y el ADR de embeds.
+1. **Embed de imagen en rich-text y campos tipados de Page — Completado.**
+   Materializado mediante `SPEC-page-media-embeds-and-fields` (Completada),
+   `ADR-0007` (Aceptado) y la rama `module/page-media-embeds`, pendiente de
+   integración en `main`.
    - Tipo de embed `media.image` (nombre semántico; el render actual es
      `<picture>`), con variantes de diseño, `EmbedType` registrado, vista Base
      del embed, selector de Media en TinyMCE y ADR de embeds por ser Media el

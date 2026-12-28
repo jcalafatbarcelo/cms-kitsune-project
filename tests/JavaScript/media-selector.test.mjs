@@ -10,9 +10,10 @@ import {
 } from '../../resources/js/admin/media-selector.js';
 
 test('builds a validated media.image embed marker', () => {
+    const publicId = '01arz3ndektsv4rrffq69g5fav';
     assert.equal(
-        buildEmbedMarker('01J000000000000000000000'),
-        '<cms-embed data-type="media.image" data-ref="01J000000000000000000000" data-variant="default"></cms-embed>',
+        buildEmbedMarker(publicId),
+        `<cms-embed data-type="media.image" data-ref="${publicId}" data-variant="default"></cms-embed>`,
     );
 });
 
@@ -227,4 +228,57 @@ test('the picker invokes the callback with the selected option and not on cancel
 
     assert.equal(dialog.open, false);
     assert.equal(cancelled, false);
+});
+
+test('the picker ignores stale responses from an earlier opening', async () => {
+    const dialog = new FakeElement('dialog');
+    const search = new FakeElement('input');
+    const list = new FakeElement('ul');
+    const empty = new FakeElement('p');
+    const close = new FakeElement('button');
+    dialog.appendChild(search);
+    search.setAttribute('data-media-picker-search', '');
+    dialog.appendChild(list);
+    list.setAttribute('data-media-picker-list', '');
+    dialog.appendChild(empty);
+    empty.setAttribute('data-media-picker-empty', '');
+    dialog.appendChild(close);
+    close.setAttribute('data-media-picker-close', '');
+
+    const document = {
+        querySelector: (selector) => (selector === '[data-media-picker]' ? dialog : null),
+        createElement: (tag) => new FakeElement(tag),
+    };
+    const root = {
+        ownerDocument: document,
+        getAttribute: () => '/admin/media/options',
+    };
+
+    let resolveFirst;
+    const firstResponse = new Promise((resolve) => { resolveFirst = resolve; });
+    let calls = 0;
+    const fetchImpl = () => {
+        calls += 1;
+        if (calls === 1) {
+            return firstResponse;
+        }
+        return Promise.resolve({
+            ok: true,
+            json: async () => ({ media: [{ public_id: '01second', name: 'Second', url: '/second' }] }),
+        });
+    };
+
+    const picker = createMediaPicker(root, fetchImpl);
+    const first = picker.open(() => {});
+    const second = picker.open(() => {});
+    await second;
+
+    resolveFirst({
+        ok: true,
+        json: async () => ({ media: [{ public_id: '01first', name: 'First', url: '/first' }] }),
+    });
+    await first;
+
+    assert.equal(list.children.length, 1);
+    assert.equal(list.children[0].children[0].getAttribute('data-media-option'), '01second');
 });

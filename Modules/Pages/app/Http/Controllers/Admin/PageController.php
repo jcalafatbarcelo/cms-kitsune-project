@@ -20,6 +20,7 @@ use Modules\Pages\Exceptions\PageOperationException;
 use Modules\Pages\Models\Page;
 use Modules\Pages\Services\ContentTypeRegistry;
 use Modules\Pages\Services\PageManager;
+use RuntimeException;
 
 class PageController extends Controller
 {
@@ -240,7 +241,11 @@ class PageController extends Controller
         $locale = LanguageSetting::query()->with('frontendDefaultLanguage')->findOrFail(1)->frontendDefaultLanguage->locale;
         $options = [];
         foreach (Media::query()->whereIn('public_id', array_keys($publicIds))->get() as $media) {
-            $option = $this->mediaOptionResolver->option($media, $locale);
+            try {
+                $option = $this->mediaOptionResolver->option($media, $locale);
+            } catch (RuntimeException) {
+                $option = null;
+            }
             if ($option !== null) {
                 $options[$media->public_id] = $option;
             }

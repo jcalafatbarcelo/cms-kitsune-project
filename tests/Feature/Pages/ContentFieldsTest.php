@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Admin\SuperAdminBootstrap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Modules\Pages\Enums\ContentFieldType;
@@ -74,12 +75,26 @@ test('saveFields rejects HTML in a text field', function () {
     ]))->toThrow(PageOperationException::class, 'unsupported content');
 });
 
+test('page edit remains available when a selected media disk has no public URL', function () {
+    $this->withoutVite();
+    $admin = app(SuperAdminBootstrap::class)->create('Administrator', 'admin@example.test', 'Safe-Test-Password9!');
+    $media = MediaFixtures::seedMedia(['alt' => 'Hero']);
+    $pages = app(PageManager::class);
+    $page = $pages->create('en', 'about', 'About', name: 'About');
+    $pages->saveFields($page->page_id, 'en', 'about', 'About', ['hero.media' => $media->public_id]);
+    config(['filesystems.disks.media.url' => null]);
+
+    $this->actingAs($admin)->get('/admin/pages/'.$page->page_id)
+        ->assertOk()
+        ->assertSee('About');
+});
+
 test('saveFields rejects a media reference that does not exist', function () {
     $pages = app(PageManager::class);
     $page = $pages->create('en', 'about', 'About', name: 'About');
 
     expect(fn () => $pages->saveFields($page->page_id, 'en', 'about', 'About', [
-        'hero.media' => '01J000000000000000000000',
+        'hero.media' => str_repeat('0', 26),
     ]))->toThrow(PageOperationException::class, 'does not exist')
         ->and(PageTranslationContent::query()->where('page_translation_id', $page->id)->count())->toBe(0);
 });

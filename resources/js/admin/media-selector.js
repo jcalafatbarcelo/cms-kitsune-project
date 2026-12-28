@@ -101,6 +101,7 @@ export function createMediaPicker(root, fetchImpl = globalThis.fetch) {
 
     let options = [];
     let onPick = null;
+    let opening = 0;
 
     const render = () => {
         const items = filterMediaOptions(options, search.value);
@@ -136,20 +137,28 @@ export function createMediaPicker(root, fetchImpl = globalThis.fetch) {
 
     const closeDialog = () => {
         onPick = null;
+        opening += 1;
         dialog.close();
     };
 
     const open = (pick) => {
         onPick = pick;
+        const currentOpening = ++opening;
         search.value = '';
         dialog.showModal();
 
         return fetchMediaOptions(fetchImpl, endpoint)
             .then((items) => {
+                if (currentOpening !== opening) {
+                    return;
+                }
                 options = items;
                 render();
             })
             .catch(() => {
+                if (currentOpening !== opening) {
+                    return;
+                }
                 options = [];
                 render();
             });
