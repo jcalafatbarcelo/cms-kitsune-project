@@ -89,7 +89,8 @@ ejecutable ni acoplar Media a Pages.
    del template. La vista Base despacha el tipo validado `media.image` a su
    parcial de imagen y conserva el placeholder para tipos desconocidos o
    degradados. El marcador no almacena HTML renderizado ni rutas Blade. El
-   contenido de `rich-text` solo guarda `<cms-embed>` validado.
+   contenido de `rich-text` conserva el HTML sanitizado ordinario y representa
+   las imágenes únicamente mediante `<cms-embed>` validado.
 5. **Campos tipados.** Los content types declaran campos `text`, `rich-text` y
    `media`; se almacenan en `page_translation_contents` por clave y sin
    migración. `rich-text` declara `hero.media` opcional + `body.content`;

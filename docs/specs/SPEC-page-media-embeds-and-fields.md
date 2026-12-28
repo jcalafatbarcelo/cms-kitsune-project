@@ -220,14 +220,16 @@ primer consumidor real del contrato de embeds y permite portada + texto con
   `body.content` como compatibilidad con templates existentes.
 - `rich-text`:
   - `hero.media` se resuelve con `MediaRenderData::content()` para el locale y
-    el idioma predeterminado; si falta o fue eliminada, se degrada al
-    placeholder;
+    el idioma predeterminado; si el campo opcional no tiene valor guardado no
+    se renderiza nada, y solo si una referencia guardada deja de resolverse se
+    degrada al placeholder;
   - `body.content` conserva la sanitización, el fallback `base`/`key` y el
     render de embeds existente.
 - `system.static`:
   - renderiza `heading`, `message` e `image` con la presentación Base;
   - `heading` y `message` usan el catálogo Base cuando no hay contenido;
-  - `image` usa el mismo placeholder si la Media ya no existe.
+  - `image` no muestra imagen si no hay valor guardado y usa el mismo
+    placeholder si una referencia guardada deja de resolverse.
 - `public.page.standard` distingue el content type mediante los campos/valores
   tipados resueltos sin consultar modelos en la vista ni parsear Blade.
 - No se introduce API pública nueva ni cambios en rutas públicas.
@@ -291,9 +293,10 @@ primer consumidor real del contrato de embeds y permite portada + texto con
   Media; resuelve una Media por `public_id`, devuelve payload tipado con
   localización y degrada a placeholder si no existe o fue eliminada.
 - **CA-03:** TinyMCE permite insertar `media.image` mediante el selector
-  reutilizable y conserva el marcador; el HTML guardado solo contiene
-  `<cms-embed>` validado y el render público lo sustituye por la vista Base
-  reutilizando el `<picture>` de Media.
+  reutilizable y representa la imagen solo con el marcador `<cms-embed>`
+  validado, mientras conserva el resto del contenido `rich-text` sanitizado; el
+  render público sustituye el marcador por la vista Base reutilizando el
+  `<picture>` de Media.
 - **CA-04:** El mecanismo de variantes se prueba con un `EmbedType` de prueba y
   con el fallback de variante desconocida a `default`; `media.image` solo expone
   `default` en producción y el comportamiento por defecto ocupa el ancho del
@@ -308,8 +311,9 @@ primer consumidor real del contrato de embeds y permite portada + texto con
   cambios parciales y la auditoría no guarda HTML completo.
 - **CA-07:** El render público de `system.static` usa `heading`, `message` e
   `image` con fallback al catálogo Base; `rich-text` renderiza `hero.media`
-  opcional y `body.content` con embeds, y una Media eliminada degrada al
-  placeholder sin romper la página.
+  opcional y `body.content` con embeds. Un campo `media` sin valor no muestra
+  nada y una referencia guardada a una Media eliminada degrada al placeholder
+  sin romper la página.
 - **CA-08:** El selector de Media es reutilizable entre el campo de Page y
   TinyMCE, usa la ruta administrativa protegida de opciones y no expone claves
   internas ni datos privados.
