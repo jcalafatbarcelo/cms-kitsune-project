@@ -87,11 +87,15 @@ requeridos en verde (CI y controles de `Dependency security`).
    salvo que exista un motivo para documento propio. El resumen enlaza a
    `CHANGELOG.md` y no lo duplica.
 5. Integrar el cambio de release en `main` con los checks en verde.
-6. Crear un tag anotado `vX.Y.Z` sobre el commit de `main` que contiene la versión
-   y el changelog actualizados, y publicarlo solo tras verificarlo. Los tags son
-   inmutables: un error se corrige con un nuevo `0.y.z`.
-7. Opcionalmente, publicar una GitHub Release usando el resumen de
-   `docs/changelog/vX.Y.Z.md` como notas.
+6. Comprobar que la fecha del release en `CHANGELOG.md` coincide con la fecha en
+   que se va a crear el tag; si no coincide, actualizar los metadatos del release
+   mediante un PR antes de continuar. Crear el tag anotado `vX.Y.Z` sobre el commit
+   de `main` que contiene la versión y el changelog actualizados, y publicarlo solo
+   tras verificarlo. Los tags son inmutables: un error se corrige con un nuevo
+   `0.y.z`.
+7. Opcionalmente, publicar una GitHub Release usando como notas el resumen de
+   `docs/changelog/vX.Y.Z.md` cuando exista; en parches `0.y.z` sin resumen, usar
+   la sección correspondiente de `CHANGELOG.md` como notas.
 8. Tras el release, el siguiente cambio abre de nuevo la sección `Sin publicar`
    en `CHANGELOG.md`.
 
