@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Version\CmsVersion;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
 
@@ -12,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(CmsVersion::class, fn () => new CmsVersion(base_path('VERSION')));
     }
 
     /**

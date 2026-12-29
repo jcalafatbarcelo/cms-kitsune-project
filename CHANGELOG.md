@@ -8,6 +8,12 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ### Añadido
 
+- Footer compartido en las vistas autenticadas del backoffice con copy y
+  etiqueta localizables (`base::admin.footer.copy` y
+  `base::admin.footer.version`), versión del producto leída en runtime desde
+  `VERSION` (`0.1.0`) mediante `CmsVersion` con fallback `unknown`, y bloque
+  `.c-adminfooter` responsive en `admin.css`.
+
 - Contrato de embeds tipados y campos de Page (ADR-0007): registro por código
   confiable de tipos de embed con metadatos declarativos y resolución con locale
   y locale predeterminado (`EmbedType::resolve()`). Pages registra el embed
@@ -376,4 +382,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-28 22:48 UTC
+Fecha de última modificación: 2026-12-29 00:08 UTC
