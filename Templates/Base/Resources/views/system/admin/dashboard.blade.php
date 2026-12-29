@@ -16,5 +16,6 @@
         <p class="c-adminalert c--warning" role="alert">{{ $text('admin.diagnostics.warning') }}</p>
     @endif
 </main>
+@include('cms-template-base::system.admin._footer')
 </body>
 </html>

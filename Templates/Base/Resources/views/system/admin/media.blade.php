@@ -63,5 +63,6 @@
         @endif
     </section>
 </main>
+@include('cms-template-base::system.admin._footer')
 </body>
 </html>

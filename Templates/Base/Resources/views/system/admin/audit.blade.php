@@ -58,5 +58,6 @@
         {{ $events->links() }}
     @endif
 </main>
+@include('cms-template-base::system.admin._footer')
 </body>
 </html>

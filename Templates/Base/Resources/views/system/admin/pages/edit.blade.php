@@ -154,5 +154,6 @@
     <ul class="c-adminmediapicker__list" role="listbox" data-media-picker-list></ul>
     <p class="c-adminmediapicker__empty" data-media-picker-empty hidden>{{ $text('admin.media.no-results') }}</p>
 </dialog>
+@include('cms-template-base::system.admin._footer')
 </body>
 </html>

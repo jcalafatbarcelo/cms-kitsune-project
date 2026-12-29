@@ -11,7 +11,7 @@ class TemplateManifestValidator
     private const MAX_MANIFEST_BYTES = 65_536;
 
     private const ADMIN_SHARED_UI_KEYS = [
-        'admin.brand', 'admin.navigation', 'admin.dashboard.title', 'admin.dashboard.logout', 'admin.pages.title', 'admin.menus.title', 'admin.media.title', 'admin.audit.title',
+        'admin.brand', 'admin.navigation', 'admin.dashboard.title', 'admin.dashboard.logout', 'admin.footer.copy', 'admin.footer.version', 'admin.pages.title', 'admin.menus.title', 'admin.media.title', 'admin.audit.title',
         'admin.pages.created', 'admin.pages.updated', 'admin.pages.published', 'admin.pages.unpublished', 'admin.pages.moved', 'admin.pages.template-updated', 'admin.pages.deleted',
         'admin.menus.created', 'admin.menus.item-created', 'admin.menus.item-updated', 'admin.menus.item-moved', 'admin.menus.item-removed', 'admin.menus.home-assigned', 'admin.menus.home-removed',
     ];

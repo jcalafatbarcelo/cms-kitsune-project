@@ -166,6 +166,21 @@ test('sync rejects a Base admin presentation when a required shared key is absen
         ->toThrow(TemplateOperationException::class, 'admin.brand');
 });
 
+test('sync rejects a Base admin presentation when a footer shared key is absent', function () {
+    writeTemplate($this->templateRoot, 'Base', 'base', ['system.admin.dashboard']);
+    $catalog = $this->templateRoot.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang'.DIRECTORY_SEPARATOR.'en.json';
+    $lines = json_decode(file_get_contents(base_path('Templates/Base/Resources/lang/en.json')), true, flags: JSON_THROW_ON_ERROR);
+
+    foreach (['base::admin.footer.copy', 'base::admin.footer.version'] as $key) {
+        $mutated = $lines;
+        unset($mutated[$key]);
+        file_put_contents($catalog, json_encode($mutated, JSON_THROW_ON_ERROR));
+
+        expect(fn () => $this->templates->sync())
+            ->toThrow(TemplateOperationException::class, substr($key, strlen('base::')));
+    }
+});
+
 test('activation and default selection reject a changed manifest identity', function () {
     writeTemplate($this->templateRoot, 'Acme', 'acme');
     $this->templates->sync();

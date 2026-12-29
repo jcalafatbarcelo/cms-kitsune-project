@@ -18,5 +18,6 @@
         <button class="c-adminbutton" type="submit">{{ $text('admin.menus.create') }}</button>
     </form>
 </main>
+@include('cms-template-base::system.admin._footer')
 </body>
 </html>
