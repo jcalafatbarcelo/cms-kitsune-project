@@ -94,6 +94,8 @@ el formato de almacenamiento de su contenido.
 - [`docs/architecture/localization-roadmap.md`](docs/architecture/localization-roadmap.md):
   secuencia prevista para idiomas, `UI catalogs`, overrides, negociación HTTP y
   contenido localizado, con su estado de avance.
+- [`docs/architecture/versioning.md`](docs/architecture/versioning.md):
+  política SemVer `0.x`, unidades de versionado y preparación de releases.
 - [`docs/administration/languages.md`](docs/administration/languages.md):
   operación técnica de idiomas mediante Artisan; la gestión ordinaria se
   incorporará al backoffice en LOC-04.
