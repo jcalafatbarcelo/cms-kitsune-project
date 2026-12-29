@@ -4,9 +4,13 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 
 El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [Sin publicar]
+## [0.1.0] - 2026-12-29
 
 ### Añadido
+
+- Política de versionado SemVer en fase `0.x` documentada en
+  `docs/architecture/versioning.md`, con `VERSION` como versión de runtime del
+  producto y primer release `v0.1.0`.
 
 - Footer compartido en las vistas autenticadas del backoffice con copy y
   etiqueta localizables (`base::admin.footer.copy` y
@@ -382,4 +386,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-29 00:08 UTC
+Fecha de última modificación: 2026-12-29 19:19 UTC
