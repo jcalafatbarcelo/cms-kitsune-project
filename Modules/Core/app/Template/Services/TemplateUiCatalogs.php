@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Template\Services;
 
+use Modules\Core\Localization\Exceptions\CatalogValidationException;
 use Modules\Core\Localization\Services\UiCatalogOverrides;
 use Modules\Core\Localization\Services\UiCatalogRepository;
 use Modules\Core\Template\Exceptions\TemplateOperationException;
@@ -14,6 +15,9 @@ class TemplateUiCatalogs
         'page.home.under-construction.heading',
         'page.home.under-construction.message',
     ];
+
+    /** @var array<string, true> */
+    private array $reportedInvalidCatalogs = [];
 
     public function __construct(
         private readonly string $root,
@@ -65,22 +69,65 @@ class TemplateUiCatalogs
         }
 
         $path = $this->catalogPath($template);
-        $catalog = $path.DIRECTORY_SEPARATOR.$locale.'.json';
-        $baseCatalog = $path.DIRECTORY_SEPARATOR.'en.json';
+
         if (! is_dir($path)) {
+            if ($locale !== 'en') {
+                $this->reportIgnoredLocalizedCatalog(
+                    $template->identifier,
+                    $locale,
+                    'The localized UI catalog directory is missing.',
+                );
+            }
+
             return null;
         }
 
-        if (! is_file($baseCatalog) && ! is_link($baseCatalog)) {
-            (new UiCatalogRepository($path, $template->identifier))->snapshot('en');
+        $repository = new UiCatalogRepository($path, $template->identifier);
+        $base = $repository->snapshot('en');
+
+        if ($locale === 'en') {
+            return $base->lines[$fullKey] ?? null;
         }
 
-        if ($locale !== 'en' && ! is_file($catalog) && ! is_link($catalog)) {
+        $catalog = $path.DIRECTORY_SEPARATOR.$locale.'.json';
+
+        if (! is_file($catalog) && ! is_link($catalog)) {
+            $this->reportIgnoredLocalizedCatalog(
+                $template->identifier,
+                $locale,
+                'The localized UI catalog file is missing.',
+            );
+
             return null;
         }
 
-        return (new UiCatalogRepository($path, $template->identifier))
-            ->snapshot($locale)->lines[$template->identifier.'::'.$key] ?? null;
+        try {
+            return $repository->snapshot($locale)->lines[$fullKey] ?? null;
+        } catch (CatalogValidationException $exception) {
+            $this->reportIgnoredLocalizedCatalog(
+                $template->identifier,
+                $locale,
+                mb_substr($exception->getMessage(), 0, 200),
+            );
+
+            return null;
+        }
+    }
+
+    private function reportIgnoredLocalizedCatalog(string $owner, string $locale, string $reason): void
+    {
+        $reportKey = $owner.':'.$locale.':'.$reason;
+
+        if (isset($this->reportedInvalidCatalogs[$reportKey])) {
+            return;
+        }
+
+        $this->reportedInvalidCatalogs[$reportKey] = true;
+        $this->logger->warning('A localized template UI catalog was ignored.', [
+            'owner' => $owner,
+            'locale' => $locale,
+            'reason' => $reason,
+        ]);
     }
 
     private function catalogPath(CmsTemplate $template): string

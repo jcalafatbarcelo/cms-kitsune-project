@@ -1,0 +1,4 @@
+interface:
+  display_name: "Language pack authoring"
+  short_description: "Mantener repositorios independientes de packs de idioma de CM"
+  default_prompt: "Usa $language-pack-authoring para ejecutar este flujo de forma validada."

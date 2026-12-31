@@ -16,8 +16,11 @@ y extensible, construido mediante **Spec Driven Development (SDD)**.
 > embeds `media.image` en rich-text y campos tipados por content type
 > (`text`, `rich-text`, `media`), con selector de Media reutilizable; se
 > documenta en [Gestión de Pages y Menus](docs/administration/pages-and-menus.md).
-> PageBuilder y la gestión avanzada de usuarios siguen previstos y no deben
-> interpretarse como disponibles.
+> Core permite validar, generar, instalar y actualizar packs de idioma manuales
+> en local con catálogos Core y Base; se documenta en
+> [Packs de idioma](docs/developers/language-packs.md). PageBuilder y la gestión
+> avanzada de usuarios siguen previstos y no deben interpretarse como
+> disponibles.
 
 ## Objetivos principales
 
@@ -99,6 +102,9 @@ el formato de almacenamiento de su contenido.
 - [`docs/administration/languages.md`](docs/administration/languages.md):
   operación técnica de idiomas mediante Artisan; la gestión ordinaria se
   incorporará al backoffice en LOC-04.
+- [`docs/developers/language-packs.md`](docs/developers/language-packs.md):
+  contrato de packs de idioma `schema_version: 3`, estructura del repositorio
+  independiente, comandos Artisan, actualización y workflow de CI previsto.
 - [`docs/administration/pages-and-menus.md`](docs/administration/pages-and-menus.md):
   gestión de Pages, Menus, publicación, home y contenido enriquecido desde el
   backoffice.
@@ -123,8 +129,9 @@ el formato de almacenamiento de su contenido.
   criterios de aceptación.
 - [`docs/adr/`](docs/adr/): decisiones arquitectónicas; incluye el
   [ADR-0001 sobre Blade y Vue](docs/adr/ADR-0001-blade-vue-bajo-demanda.md) y el
-  [ADR-0002 sobre UI catalogs JSON](docs/adr/ADR-0002-ui-catalogs-json-modulares.md)
-  y el [ADR-0003 sobre la baseline de bases de datos](docs/adr/ADR-0003-baseline-moderna-de-bases-de-datos.md).
+  [ADR-0002 sobre UI catalogs JSON](docs/adr/ADR-0002-ui-catalogs-json-modulares.md),
+  el [ADR-0003 sobre la baseline de bases de datos](docs/adr/ADR-0003-baseline-moderna-de-bases-de-datos.md)
+  y el [ADR-0008 sobre packs de idioma como artefactos de datos](docs/adr/ADR-0008-packs-de-idioma-artefactos-de-datos.md).
 - [`CHANGELOG.md`](CHANGELOG.md): registro histórico de cambios notables.
 - [`.agents/skills/INDEX.md`](.agents/skills/INDEX.md): catálogo canónico derivado de skills disponibles
   en el repositorio.

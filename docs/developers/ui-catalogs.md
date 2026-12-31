@@ -34,10 +34,14 @@ debe contener exactamente las mismas claves. Una clave localizada ausente de
 El producto distribuye únicamente `en.json` para Core y para el template Base.
 Los catálogos de otros locales no se versionan ni forman parte del paquete: son
 artefactos de despliegue o fixtures de prueba. Las pruebas construyen catálogos
-temporales a partir del `en.json` real y no dependen de archivos locales. Un
-paquete de idioma debe aportar el catálogo Core del locale; un template puede
-distribuir sus propios catálogos, pero el manifiesto de idioma actual no los
-instala.
+temporales a partir del `en.json` real y no dependen de archivos locales.
+
+Un pack de idioma manual (`schema_version: 3`) aporta los catálogos completos de
+Core y Base y se valida, instala y actualiza mediante los comandos
+`cms:language:pack:*`; su contrato se documenta en
+[Packs de idioma](language-packs.md). El manifiesto `schema_version: 2` solo
+instala el catálogo Core. Los catálogos localizados de templates distintos de
+Base no se instalan desde packs en este alcance.
 
 ## Reglas de validación
 
@@ -80,12 +84,14 @@ $label = $resolver->get('core::language.installed', 'en', [
 `Modules\Core\Template\Services\TemplateUiCatalogs` resuelve claves de templates,
 incluidas las de Base, con el prefijo del propietario efectivo.
 
-La precedencia efectiva es:
+La precedencia efectiva de un propietario es:
 
 ```text
 override(locale), si el interruptor global está activo y el override es válido
--> UI catalog(locale)
--> UI catalog en, solo en modo base y cuando locale no sea en
+-> UI catalog(locale) del propietario
+-> UI catalog en del propietario, solo en modo base y cuando locale no sea en
+-> siguiente propietario (template efectivo antes que template de presentación,
+   según el contrato de presentaciones)
 -> clave literal
 ```
 
@@ -93,6 +99,17 @@ El modo `key` no consulta `en`. Ambos caminos consultan la capa de overrides ant
 de leer el archivo del propietario. Un override de `base::…` no sustituye una clave
 propia de otro template. La ausencia del catálogo localizado no impide aplicar un
 override válido.
+
+Un catálogo localizado de template (`locale !== 'en'`) ausente, incompleto o
+inválido se trata como ausente: no propaga la excepción al render, se omiten sus
+líneas y se aplica el fallback configurado (`en` en modo `base` o clave literal
+en modo `key`). El aviso se deduplica por instancia con propietario, locale y
+motivo acotado, sin valores traducidos ni contenido completo. Los fallos
+estructurales del template o de su catálogo `en` (manifiesto ausente o inválido,
+hash no coincidente, presentación no resoluble, Blade inválido, `en.json`
+inválido o clave obligatoria ausente en `en`) mantienen la respuesta `503`.
+`cms:language:validate` sigue fallando si un catálogo de template presente está
+incompleto o inválido, informando del propietario.
 
 Para pluralización se utiliza `choice($key, $number, $locale, $replace)`. El
 selector de Laravel se aplica sobre la línea efectiva, incluida la procedente de
@@ -141,6 +158,11 @@ php artisan cms:ui-catalog:override:validate
 php artisan test tests/Unit/Core/UiCatalogRepositoryTest.php
 php artisan test tests/Feature/Core/UiCatalogOverrideResolutionTest.php
 ```
+
+Para un pack de idioma externo, validar antes de instalar o actualizar con
+`php artisan cms:language:pack:validate <pack>`; las reglas de claves,
+placeholders, pluralización y límites son las mismas que aplica
+`UiCatalogRepository`.
 
 Los overrides no crean claves ni modifican el inventario `en`. Su operación se
 documenta en [Administración de overrides de UI catalogs](../administration/ui-catalog-overrides.md).
