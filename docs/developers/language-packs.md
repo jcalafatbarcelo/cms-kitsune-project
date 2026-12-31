@@ -65,7 +65,7 @@ El manifiesto contiene exactamente estas claves:
     "text_direction": "ltr",
     "version": "0.1.0",
     "requires": {
-        "cms": "0.1"
+        "cms": "0.2"
     },
     "catalogs": {
         "core": true,

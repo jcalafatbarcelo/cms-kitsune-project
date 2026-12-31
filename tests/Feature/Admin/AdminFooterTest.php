@@ -22,6 +22,7 @@ test('every authenticated admin presentation renders the shared footer with the 
     $page = Page::query()->firstOrFail();
     $menu = Menu::query()->firstOrFail();
     $media = MediaFixtures::seedMedia(['alt' => 'A cat']);
+    $version = app(CmsVersion::class)->current();
     $this->actingAs($admin, 'web');
 
     $paths = [
@@ -47,7 +48,7 @@ test('every authenticated admin presentation renders the shared footer with the 
             ->assertSee('class="c-adminfooter__copy"', false)
             ->assertSee('CMS Kitsune · Modular, multilingual content management.')
             ->assertSee('class="c-adminfooter__version"', false)
-            ->assertSee('Version v0.1.0');
+            ->assertSee('Version v'.$version);
 
         expect(substr_count((string) $response->getContent(), '<footer class="c-adminfooter">'))->toBe(1, $path);
     }
@@ -55,12 +56,13 @@ test('every authenticated admin presentation renders the shared footer with the 
 
 test('login and the public frontend do not render the admin footer', function () {
     app(SuperAdminBootstrap::class)->create('Administrator', 'admin@example.test', 'Safe-Test-Password9!');
+    $version = app(CmsVersion::class)->current();
 
     foreach (['/admin/login', '/'] as $path) {
         $this->get($path)->assertOk()
             ->assertDontSee('c-adminfooter', false)
             ->assertDontSee('CMS Kitsune · Modular, multilingual content management.')
-            ->assertDontSee('Version v0.1.0');
+            ->assertDontSee('Version v'.$version);
     }
 });
 
@@ -101,12 +103,13 @@ test('Base catalog defines footer keys and an override is applied and escaped', 
         ->and($catalog->lines['base::admin.footer.version'] ?? null)->toBe('Version');
 
     $admin = app(SuperAdminBootstrap::class)->create('Administrator', 'admin@example.test', 'Safe-Test-Password9!');
+    $version = app(CmsVersion::class)->current();
     app(UiCatalogOverrideManager::class)->set('base::admin.footer.copy', 'en', 'Kitsune & "friends"');
 
     $this->actingAs($admin, 'web')->get('/admin')->assertOk()
         ->assertSee('Kitsune &amp; &quot;friends&quot;', false)
         ->assertDontSee('Kitsune & "friends"', false)
-        ->assertSee('Version v0.1.0');
+        ->assertSee('Version v'.$version);
 });
 
 test('the footer applies the configured catalog fallback', function () {
@@ -120,9 +123,10 @@ test('the footer applies the configured catalog fallback', function () {
     $this->actingAs($admin, 'web');
 
     config(['core.ui_catalog_fallback_mode' => 'base']);
+    $version = app(CmsVersion::class)->current();
     $this->get('/admin')->assertOk()
         ->assertSee('CMS Kitsune · Modular, multilingual content management.')
-        ->assertSee('Version v0.1.0');
+        ->assertSee('Version v'.$version);
 
     config(['core.ui_catalog_fallback_mode' => 'key']);
     $this->get('/admin')->assertOk()
