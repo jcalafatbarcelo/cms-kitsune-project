@@ -46,7 +46,7 @@ class UiCatalogRepository
             return $this->cache[$cacheKey];
         }
 
-        $this->validateLines($localizedLines, $baseLines);
+        $this->validateLines($localizedLines, $baseLines, $locale);
 
         return $this->cache[$cacheKey] = new UiCatalogSnapshot(
             $locale,
@@ -54,6 +54,20 @@ class UiCatalogRepository
             $baseHash,
             $localizedHash,
         );
+    }
+
+    public function validateCatalogBytes(string $locale, string $bytes): void
+    {
+        $this->assertLocale($locale);
+
+        [$baseLines, $baseHash] = $this->read('en');
+
+        if ($this->validatedBaseHash !== $baseHash) {
+            $this->validateLines($baseLines, locale: 'en');
+            $this->validatedBaseHash = $baseHash;
+        }
+
+        $this->validateLines($this->decode($bytes, $locale), $baseLines, $locale);
     }
 
     public static function assertLocale(string $locale): void
@@ -95,6 +109,12 @@ class UiCatalogRepository
             throw new CatalogValidationException("UI catalog [$locale] could not be read.");
         }
 
+        return [$this->decode($bytes, $locale), hash('sha256', $bytes)];
+    }
+
+    /** @return array<mixed> */
+    private function decode(string $bytes, string $locale): array
+    {
         if (strlen($bytes) > self::MAX_CATALOG_BYTES) {
             throw new CatalogValidationException("UI catalog [$locale] exceeds 2 MiB.");
         }
@@ -112,16 +132,16 @@ class UiCatalogRepository
             throw new CatalogValidationException("UI catalog [$locale] must be a JSON object.");
         }
 
-        return [$lines, hash('sha256', $bytes)];
+        return $lines;
     }
 
     /**
      * @param  array<mixed>  $lines
      * @param  array<string, string>|null  $baseLines
      */
-    private function validateLines(array $lines, ?array $baseLines = null): void
+    private function validateLines(array $lines, ?array $baseLines = null, string $locale = 'en'): void
     {
-        if ($lines === [] || count($lines) > self::MAX_KEYS) {
+        if (($lines === [] && $baseLines === null) || count($lines) > self::MAX_KEYS) {
             throw new CatalogValidationException('A UI catalog must contain between 1 and 10,000 keys.');
         }
 
@@ -146,8 +166,18 @@ class UiCatalogRepository
         $missing = array_diff_key($baseLines, $lines);
         $unknown = array_diff_key($lines, $baseLines);
 
-        if ($missing !== [] || $unknown !== []) {
-            throw new CatalogValidationException('The localized UI catalog must exactly match its base keys.');
+        if ($missing !== []) {
+            $firstKey = (string) array_key_first($missing);
+            throw new CatalogValidationException(
+                "UI catalog [{$this->owner}] for locale [$locale] is missing key [$firstKey] (".count($missing).' missing).'
+            );
+        }
+
+        if ($unknown !== []) {
+            $firstKey = (string) array_key_first($unknown);
+            throw new CatalogValidationException(
+                "UI catalog [{$this->owner}] for locale [$locale] contains unknown key [$firstKey] (".count($unknown).' unknown).'
+            );
         }
 
         foreach ($baseLines as $key => $baseValue) {

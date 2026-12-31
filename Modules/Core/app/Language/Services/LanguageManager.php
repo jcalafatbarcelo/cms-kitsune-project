@@ -9,13 +9,20 @@ use Modules\Core\Language\Events\LanguageInstalled;
 use Modules\Core\Language\Exceptions\LanguageOperationException;
 use Modules\Core\Language\Models\Language;
 use Modules\Core\Language\Models\LanguageSetting;
+use Modules\Core\Localization\Exceptions\CatalogValidationException;
 use Modules\Core\Localization\Services\UiCatalogRepository;
+use Modules\Core\Template\Models\CmsTemplate;
 
 class LanguageManager
 {
     private const MAX_MANIFEST_BYTES = 65_536;
 
-    public function __construct(private readonly UiCatalogRepository $catalogs) {}
+    private readonly string $templatesRoot;
+
+    public function __construct(private readonly UiCatalogRepository $catalogs, ?string $templatesRoot = null)
+    {
+        $this->templatesRoot = $templatesRoot ?? base_path('Templates');
+    }
 
     /** @return Collection<int, Language> */
     public function all(): Collection
@@ -169,12 +176,37 @@ class LanguageManager
             : [$this->lockedLanguage($locale)->locale];
 
         $hashes = [];
+        $templates = CmsTemplate::query()->orderBy('identifier')->get();
 
         foreach ($locales as $installedLocale) {
             $hashes[$installedLocale] = $this->catalogs->snapshot($installedLocale)->localizedHash;
+            $this->validateTemplateCatalogs($installedLocale, $templates);
         }
 
         return $hashes;
+    }
+
+    /** @param Collection<int, CmsTemplate> $templates */
+    private function validateTemplateCatalogs(string $locale, Collection $templates): void
+    {
+        foreach ($templates as $template) {
+            $directory = $this->templatesRoot.DIRECTORY_SEPARATOR.$template->directory
+                .DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang';
+            $path = $directory.DIRECTORY_SEPARATOR.$locale.'.json';
+
+            if (! file_exists($path) && ! is_link($path)) {
+                continue;
+            }
+
+            try {
+                (new UiCatalogRepository($directory, $template->identifier))->snapshot($locale);
+            } catch (CatalogValidationException $exception) {
+                throw new CatalogValidationException(
+                    "Template [{$template->identifier}] UI catalog for locale [$locale] is invalid: ".$exception->getMessage(),
+                    previous: $exception,
+                );
+            }
+        }
     }
 
     private function lockedLanguage(string $locale): Language

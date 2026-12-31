@@ -5,8 +5,9 @@
 Este documento define cómo se versiona CMS Kitsune durante la fase `0.x` y cómo
 se prepara un release. Está dirigido a contributors del core y responsables de
 mantenimiento. El tag anotado de Git y `CHANGELOG.md` son la fuente de verdad del
-release; `VERSION` es únicamente el valor de runtime que muestra la versión del
-producto en el footer del backoffice.
+release; `VERSION` identifica la versión de runtime del producto, que el footer
+del backoffice muestra y que `CmsVersion` expone para contrastar la compatibilidad
+de los packs de idioma (`requires.cms`).
 
 ## Esquema de versiones
 
@@ -32,24 +33,29 @@ en el repositorio principal. No cada módulo o carpeta recibe una versión propi
 | Producto CMS | `VERSION` en la raíz | Tag `vX.Y.Z` y `CHANGELOG.md` | Incluye app, `Modules/*` y `Templates/Base` distribuidos juntos |
 | Módulo | Hereda la versión del producto | `Modules/<Nombre>/module.json` si se distribuye por separado | No existe todavía versión independiente por módulo |
 | Plantilla | Hereda la versión del producto | `template.json` si se distribuye por separado | `schema_version` del manifiesto no es la versión del producto |
-| Pack de idioma | Independiente de la versión del producto | Manifiesto propio del pack | Se desarrolla en su Spec; hoy no existe campo de versión en el manifiesto de idioma desplegado localmente |
+| Pack de idioma | Independiente de la versión del producto | `manifest.json` (`schema_version: 3`) con `version` y `requires.cms` | `version` es SemVer `X.Y.Z` del pack; `requires.cms` es la serie `X.Y` compatible con `VERSION`, contrastada por los comandos `cms:language:pack:*` |
 | Catálogos localizados | No versionados en el repo principal | Artefactos de despliegue o packs | El producto solo distribuye `en` |
 | Contenido editorial | No usa la versión del producto | Base de datos y PageBuilder | No forma parte de un `UI catalog` |
 
 ### Por qué `VERSION` en la raíz
 
-El backoffice necesita mostrar la versión del producto en runtime. `VERSION`
-aporta ese valor sin depender de Git en el artefacto desplegado, sin exigir una
-variable de entorno que pueda divergir del código y sin parsear `CHANGELOG.md` en
-cada petición. Se lee en cada render mediante `CmsVersion`, por lo que sustituir
-el archivo en un despliegue se refleja sin limpiar cachés de aplicación.
+El backoffice necesita mostrar la versión del producto en runtime y los comandos
+de packs de idioma necesitan conocer la serie compatible del producto. `VERSION`
+aporta ambos valores sin depender de Git en el artefacto desplegado, sin exigir
+una variable de entorno que pueda divergir del código y sin parsear `CHANGELOG.md`
+en cada petición. `CmsVersion` lo lee en cada render para el footer y en
+`cms:language:pack:validate`, `cms:language:pack:install` y
+`cms:language:pack:update` para comprobar `requires.cms`; sustituir el archivo en
+un despliegue se refleja sin limpiar cachés de aplicación.
 
 - Formato: SemVer `X.Y.Z` sin prefijo `v`, sin pre-release ni build metadata en
   esta fase.
 - Se actualiza en el mismo cambio que convierte `CHANGELOG.md` en la versión que
   se va a etiquetar.
-- Si el archivo falta o no cumple el formato, el backoffice muestra `unknown` y
-  no interrumpe la aplicación; un release no debe publicarse con ese estado.
+- Si el archivo falta o no cumple el formato, `CmsVersion::current()` devuelve
+  `unknown`: el backoffice muestra `unknown` sin interrumpir la aplicación y los
+  comandos de pack rechazan la operación con un mensaje accionable sin instalar
+  ni actualizar catálogos. Un release no debe publicarse con ese estado.
 
 ### Por qué no hay `version` en `composer.json` ni `package.json`
 
@@ -63,10 +69,13 @@ el archivo en un despliegue se refleja sin limpiar cachés de aplicación.
 - Tampoco se crean archivos `VERSION` por módulo, plantilla o pack de idioma. Un
   módulo o plantilla que se distribuya de forma independiente llevará su versión
   y compatibilidad en su manifiesto (`module.json` o `template.json`) mediante su
-  propia Spec y, si procede, ADR. Los packs de idioma usarán su manifiesto de
-  pack, que declarará versión propia y compatibilidad con la versión del CMS; su
-  `schema_version` seguirá siendo la versión del contrato del manifiesto, no la
-  del pack.
+  propia Spec y, si procede, ADR. Los packs de idioma usan su `manifest.json`
+  (`schema_version: 3`), que declara `version` propia en SemVer `X.Y.Z` y
+  `requires.cms` con la serie `X.Y` compatible con `VERSION`; su `schema_version`
+  sigue siendo la versión del contrato del manifiesto, no la del pack. La
+  compatibilidad se contrasta con `CmsVersion::current()` en los comandos
+  `cms:language:pack:validate`, `pack:install` y `pack:update`, sin persistirla
+  en `languages` ni usar una librería SemVer adicional.
 - No se versiona Core como excepción: `VERSION` identifica la distribución
   completa. Si Core llegara a distribuirse como paquete independiente, recibiría
   su versión en su manifiesto como cualquier otro módulo.

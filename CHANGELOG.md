@@ -4,6 +4,33 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 
 El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]
+
+### Añadido
+
+- Packs de idioma manuales locales con manifiesto `schema_version: 3`
+  (`docs/developers/language-packs.md`, ADR-0008): `version` SemVer del pack,
+  `requires.cms` compatible con la serie de `CmsVersion::current()` y catálogos
+  completos `catalogs/core/<locale>.json` y `catalogs/base/<locale>.json`
+  validados contra los `en.json` vigentes de Core y Base con `UiCatalogRepository`
+  y sin archivos ejecutables, enlaces simbólicos ni rutas fuera de raíz. Añade
+  los comandos Artisan no interactivos `cms:language:pack:validate`,
+  `cms:language:pack:scaffold`, `cms:language:pack:install` y
+  `cms:language:pack:update` con despliegue atómico y rollback; amplía
+  `cms:language:validate` para validar catálogos localizados de templates
+  registrados presentes; iguala `TemplateUiCatalogs` al fallback de Core para
+  catálogos localizados de templates ausentes, incompletos o inválidos con aviso
+  deduplicado y mantiene el `503` ante fallos estructurales o de `en`; y crea la
+  skill `language-pack-authoring` con su flujo de resolución del tag compatible
+  del CMS en GitHub. Mantiene sin cambios el manifiesto `schema_version: 2` y
+  `cms:language:install`.
+
+### Seguridad
+
+- Actualizado `ws` de `8.23.1` a `8.23.4` en `package-lock.json`, corrigiendo
+  `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w` y
+  `GHSA-25qv-j4h4-x525` y restableciendo `npm security audit`.
+
 ## [0.1.0] - 2026-12-29
 
 ### Añadido
@@ -386,4 +413,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-29 19:19 UTC
+Fecha de última modificación: 2026-12-31 02:46 UTC

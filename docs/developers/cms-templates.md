@@ -88,8 +88,9 @@ texto consulta el catálogo del template efectivo antes que el del template que
 aporta la presentación, respetando `CMS_UI_CATALOG_FALLBACK_MODE`.
 
 El template Base distribuido solo incluye `en.json`. Los catálogos de otros
-locales no forman parte del producto; un template puede aportar los suyos, pero
-un manifiesto de idioma no los instala.
+locales no forman parte del producto; un template puede aportar los suyos. Un
+pack de idioma manual `schema_version: 3` instala el catálogo Base del pack, pero
+no los catálogos de templates Custom.
 
 La etiqueta accesible del menú Base usa la clave
 `navigation.menu.label` y sigue esa misma precedencia de catálogos. Un template

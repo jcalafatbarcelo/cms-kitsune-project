@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Modules\Core\Http\Middleware\HoldUiCatalogSnapshot;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend([
             TrustConfiguredProxies::class,
             EnsureSecureTransport::class,
+            HoldUiCatalogSnapshot::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
     })

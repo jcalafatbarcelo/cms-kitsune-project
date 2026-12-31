@@ -1,0 +1,4 @@
+interface:
+  display_name: "Language pack authoring"
+  short_description: "Crear y mantener packs de idioma de CMS Kitsune"
+  default_prompt: "Usa $language-pack-authoring para crear o mantener un pack de idioma de CMS Kitsune."

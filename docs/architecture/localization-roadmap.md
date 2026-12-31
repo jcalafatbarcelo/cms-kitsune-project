@@ -25,6 +25,8 @@ Fuentes prescriptivas relacionadas:
   de los `UI catalogs`.
 - [ADR-0003](../adr/ADR-0003-baseline-moderna-de-bases-de-datos.md): motores,
   versiones mínimas y política de soporte de persistencia.
+- [ADR-0008](../adr/ADR-0008-packs-de-idioma-artefactos-de-datos.md): packs de
+  idioma como artefactos de datos independientes con instalación manual local.
 - [SPEC de fundación estática](../specs/SPEC-static-language-foundation.md):
   contrato completado del primer incremento.
 - [SPEC de distribución solo en inglés](../specs/SPEC-english-only-ui-catalogs.md):
@@ -44,7 +46,7 @@ Este roadmap ordena trabajo; no aprueba Specs ni sustituye sus criterios.
 | `UI catalog` localizado | `UI catalog` completo de un propietario para otro locale. |
 | Propietario | Core, módulo o template que declara las claves. |
 | Override | Valor persistido que sustituye o aporta una traducción de una clave base válida. |
-| Paquete de idioma | Artefacto futuro que distribuye manifiesto y uno o más `UI catalogs`. |
+| Pack de idioma | Artefacto de datos independiente con manifiesto `schema_version: 3` y catálogos completos de Core y Base, instalable manualmente en local. |
 | Contenido traducible | Datos editoriales de páginas, assets o PageBuilder; no es un `UI catalog`. |
 
 En conversación puede usarse “catálogo” o “catálogo de interfaz”, pero la
@@ -150,9 +152,10 @@ automatización y recuperación; la pantalla, la autorización y la auditoría d
 overrides se retomarán en LOC-04 después de completar LOC-03.
 
 El producto distribuye solo el catálogo `en` de Core y del template Base. Los
-catálogos de otros locales son artefactos de despliegue o fixtures de prueba. Un
-paquete de idioma debe aportar el catálogo Core del locale, y un template puede
-aportar los suyos; el manifiesto actual no instala catálogos de templates.
+catálogos de otros locales son artefactos de despliegue o fixtures de prueba. En
+LOC-02 el manifiesto `schema_version: 2` solo instalaba el catálogo Core; el
+contrato posterior `schema_version: 3` aporta además el catálogo Base mediante un
+pack manual local, sin habilitar instalación dinámica.
 
 La Spec de overrides definió:
 
@@ -304,6 +307,13 @@ deberán existir autorización, auditoría, gestión del ciclo de vida y un form
 versionado. El instalador deberá validar schema, compatibilidad, integridad,
 tamaño, rutas y propietarios; impedir path traversal y archivos ejecutables; y
 aplicar instalación atómica con rollback.
+
+El pack manual local con manifiesto `schema_version: 3` y comandos
+`cms:language:pack:*` documentado en
+[Packs de idioma](../developers/language-packs.md) no es `LOC-08` ni cambia su
+estado: no hay descarga, subida, instalación web, marketplace ni lifecycle
+dinámico. Solo existe un artefacto de datos versionado y herramientas Artisan
+locales con validación de schema, compatibilidad, estructura y catálogos.
 
 ## Cómo reanudar el trabajo
 

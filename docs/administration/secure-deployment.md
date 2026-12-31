@@ -185,6 +185,31 @@ ni conserva datos de acceso. La condición de cierre es registrar ambos comandos
 sus códigos y las instancias desde las que se ejecutaron en la evidencia del
 despliegue; la prueba SQLite local no acredita una topología multiinstancia.
 
+## Lock de catálogos de packs de idioma
+
+Las operaciones de instalación y actualización de packs y las peticiones HTTP
+síncronas comparten el lock de fichero
+`storage/framework/cache/language-pack.lock`. `LanguagePackLock` lo crea con
+`umask(0)` temporal y `chmod` best-effort `0666` para que el usuario CLI y el
+usuario del servidor web puedan abrirlo aunque lo cree primero cualquiera de
+ellos; el umask del proceso se restaura siempre. Aun así, ambos usuarios deben
+tener permiso de lectura, escritura y búsqueda en `storage/framework/cache` y
+permiso de lectura/escritura sobre el lock (por ejemplo, grupo compartido con
+permisos de grupo y directorio con `setgid` o ACL equivalentes). Si un archivo
+existente pertenece a otro usuario sin escritura para el actual, `chmod` no puede
+corregirlo: ajustar ownership/ACL con un usuario privilegiado o retirar el
+archivo para que se recree.
+
+Verificación con usuarios reales: comprobar con ambos usuarios que
+`storage/framework/cache/language-pack.lock` se abre en modo `c`/`c+` y que
+`flock` compartido y exclusivo se coordinan; por ejemplo, retener el lock
+exclusivo desde el usuario CLI y confirmar que una petición HTTP de backoffice o
+frontend público (que usa `HoldUiCatalogSnapshot` con lock compartido) espera
+hasta liberarlo, y repetir la comprobación creando el lock primero desde cada
+usuario. En Windows los permisos POSIX y los usuarios distintos no son
+reproducibles en este entorno; la limitación debe validarse en el host Linux de
+despliegue.
+
 ## Modo diagnóstico
 
 `CMS_ERROR_DETAILS` puede mostrar detalle de excepciones 5XX en entornos de
