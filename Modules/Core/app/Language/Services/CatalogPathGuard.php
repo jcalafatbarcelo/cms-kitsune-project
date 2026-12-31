@@ -93,7 +93,7 @@ final class CatalogPathGuard
             $path = ltrim($path, DIRECTORY_SEPARATOR);
         }
 
-        $current = $prefix;
+        $stack = [];
 
         foreach (explode(DIRECTORY_SEPARATOR, $path) as $component) {
             if ($component === '') {
@@ -105,20 +105,37 @@ final class CatalogPathGuard
                     throw new LanguageOperationException("$label contains an unsafe path component.");
                 }
 
+                if ($component === '.' || $stack === []) {
+                    continue;
+                }
+
+                array_pop($stack);
+
                 continue;
             }
 
-            if ($current === '') {
-                $current = $component;
-            } elseif (str_ends_with($current, DIRECTORY_SEPARATOR)) {
-                $current .= $component;
-            } else {
-                $current .= DIRECTORY_SEPARATOR.$component;
-            }
+            $stack[] = $component;
+            $current = self::buildPath($prefix, $stack);
 
             if (is_link($current)) {
                 throw new LanguageOperationException("$label contains a symbolic link in its path.");
             }
         }
+    }
+
+    /** @param list<string> $components */
+    private static function buildPath(string $prefix, array $components): string
+    {
+        $path = implode(DIRECTORY_SEPARATOR, $components);
+
+        if ($prefix === '') {
+            return $path;
+        }
+
+        if (str_ends_with($prefix, DIRECTORY_SEPARATOR)) {
+            return $prefix.$path;
+        }
+
+        return $prefix.DIRECTORY_SEPARATOR.$path;
     }
 }

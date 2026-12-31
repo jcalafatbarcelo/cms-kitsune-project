@@ -46,6 +46,36 @@ test('the language pack lock is reentrant and always releases after failures', f
         ->and($lock->exclusive(fn () => 'released'))->toBe('released');
 });
 
+test('the lock file is created shared regardless of a restrictive umask', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-lock-permissions');
+    $this->cleanup[] = $root;
+    $path = $root.DIRECTORY_SEPARATOR.'catalog.lock';
+    $originalUmask = umask(0077);
+
+    try {
+        $lock = new LanguagePackLock($path);
+        expect($lock->exclusive(fn () => 'locked'))->toBe('locked')
+            ->and(umask())->toBe(0077);
+
+        clearstatcache(true, $path);
+        $permissions = fileperms($path);
+
+        expect($permissions)->not->toBeFalse()
+            ->and($permissions & 0o777)->toBe(0o666);
+
+        $second = new LanguagePackLock($path);
+        expect($second->shared(fn () => $second->exclusive(fn () => 'shared-exclusive')))
+            ->toBe('shared-exclusive');
+
+        chmod($path, 0600);
+        $second->exclusive(fn () => true);
+        clearstatcache(true, $path);
+        expect(fileperms($path) & 0o777)->toBe(0o666);
+    } finally {
+        umask($originalUmask);
+    }
+})->skip(PHP_OS_FAMILY === 'Windows', 'POSIX permission bits are not reproducible on Windows.');
+
 test('HTTP requests hold the shared catalog lock for backoffice and public frontend', function () {
     $root = LanguagePackFixture::tempDirectory('language-pack-http-lock');
     $this->cleanup[] = $root;

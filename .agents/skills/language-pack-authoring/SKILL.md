@@ -120,5 +120,8 @@ ejecutable y no modifica Specs, ADR ni código de CMS Kitsune.
 - No inventar claves ni alterar placeholders/pluralización para hacer pasar la
   validación; el inventario canónico es el `en.json` del tag compatible.
 - No hacer commit ni push salvo petición expresa del usuario.
-- Detenerse ante fallo de red, tag inexistente, manifiesto inválido o validación
-  roja; comunicar el error exacto sin presentar el trabajo como terminado.
+- Corregir los fallos de validación dentro del alcance y repetir la validación
+  hasta obtener verde; detenerse con el error exacto cuando el fallo no se pueda
+  corregir dentro del alcance o ante fallo de red, tag inexistente o manifiesto
+  inválido. No declarar el trabajo terminado mientras la validación siga
+  fallando.

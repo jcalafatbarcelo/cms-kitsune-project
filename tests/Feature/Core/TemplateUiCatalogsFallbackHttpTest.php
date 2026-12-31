@@ -48,15 +48,39 @@ afterEach(function () {
 
 function copyTemplateFallbackTree(string $source, string $destination): void
 {
-    mkdir($destination, 0777, true);
+    if (! is_dir($destination)) {
+        mkdir($destination, 0777, true);
+    }
+
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST,
     );
 
     foreach ($iterator as $entry) {
-        $target = $destination.DIRECTORY_SEPARATOR.$iterator->getSubPathname();
-        $entry->isDir() ? mkdir($target, 0777, true) : copy($entry->getPathname(), $target);
+        if ($entry->isLink()) {
+            continue;
+        }
+
+        $subPath = $iterator->getSubPathname();
+        $normalized = str_replace('\\', '/', $subPath);
+        $isLanguageCatalog = preg_match('#(?:^|/)Resources/lang/[^/]+\.json$#', $normalized) === 1;
+
+        if ($isLanguageCatalog && basename($normalized) !== 'en.json') {
+            continue;
+        }
+
+        $target = $destination.DIRECTORY_SEPARATOR.$subPath;
+
+        if ($entry->isDir()) {
+            if (! is_dir($target)) {
+                mkdir($target, 0777, true);
+            }
+
+            continue;
+        }
+
+        copy($entry->getPathname(), $target);
     }
 }
 
@@ -96,6 +120,27 @@ function templateFallbackHttpLocalizedPath(string $root): string
     return $root.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'
         .DIRECTORY_SEPARATOR.'lang'.DIRECTORY_SEPARATOR.'es_ES.json';
 }
+
+test('the temporary template tree contains only the English language catalog', function () {
+    $entries = array_values(array_diff(scandir($this->templateRoot.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang'), ['.', '..']));
+    expect($entries)->toBe(['en.json']);
+
+    $source = LanguagePackFixture::tempDirectory('template-fallback-source');
+    $copy = LanguagePackFixture::tempDirectory('template-fallback-copy');
+
+    try {
+        $lang = $source.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang';
+        mkdir($lang, 0777, true);
+        file_put_contents($lang.DIRECTORY_SEPARATOR.'en.json', '{}');
+        file_put_contents($lang.DIRECTORY_SEPARATOR.'es_ES.json', '{}');
+        copyTemplateFallbackTree($source, $copy);
+        expect(array_values(array_diff(scandir($copy.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang'), ['.', '..'])))
+            ->toBe(['en.json']);
+    } finally {
+        LanguagePackFixture::remove($source);
+        LanguagePackFixture::remove($copy);
+    }
+});
 
 test('backoffice and public frontend apply valid localized Base catalogs', function () {
     templateFallbackHttpLanguage();

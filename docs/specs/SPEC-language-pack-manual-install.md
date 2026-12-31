@@ -298,11 +298,12 @@ escritura.
   ausente, sin propagar `CatalogValidationException` al render. En ambos casos
   (ausente, incompleto o inválido) se registra el aviso deduplicado descrito
   abajo.
-- Orden efectivo para una clave de template:
-  override válido del locale -> catálogo localizado del propietario ->
-  fallback estructural al template de presentación -> `en` en modo `base` ->
-  clave literal en modo `key`. Un catálogo localizado inválido se salta como si
-  no existiera ese archivo.
+- Orden efectivo para una clave de template, por propietario (primero el
+  template efectivo y después el de presentación):
+  override válido del locale -> catálogo localizado del propietario -> `en` del
+  propietario en modo `base` y cuando el locale no sea `en` -> siguiente
+  propietario -> clave literal en modo `key`. Un catálogo localizado inválido se
+  salta como si no existiera ese archivo.
 - `TemplateUiCatalogs` registra un aviso deduplicado por instancia con
   propietario, locale y motivo acotado; no registra valores traducidos ni
   contenido completo del catálogo.

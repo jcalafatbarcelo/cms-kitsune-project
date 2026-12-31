@@ -58,11 +58,19 @@ class LanguagePackLock
         }
 
         $this->ensureLockDirectory();
-        $handle = @fopen($this->path, 'c');
+        $previousUmask = umask(0);
+
+        try {
+            $handle = @fopen($this->path, 'c');
+        } finally {
+            umask($previousUmask);
+        }
 
         if ($handle === false) {
             throw new LanguageOperationException('Could not open the language catalog lock file.');
         }
+
+        @chmod($this->path, 0666);
 
         if (! @flock($handle, $mode)) {
             fclose($handle);
