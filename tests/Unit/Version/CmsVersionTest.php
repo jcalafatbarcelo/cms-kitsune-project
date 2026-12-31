@@ -35,9 +35,8 @@ test('the repository VERSION file contains a strict semantic version', function 
 
     $contents = trim((string) file_get_contents($path));
 
-    expect($contents)->toBe('0.1.0')
-        ->and($contents)->toMatch('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/D')
-        ->and((new CmsVersion($path))->current())->toBe('0.1.0');
+    expect($contents)->toMatch('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/D')
+        ->and((new CmsVersion($path))->current())->toBe($contents);
 });
 
 test('a valid version is normalized by trimming surrounding whitespace', function () {
