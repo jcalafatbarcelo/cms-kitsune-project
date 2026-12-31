@@ -25,6 +25,12 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
   del CMS en GitHub. Mantiene sin cambios el manifiesto `schema_version: 2` y
   `cms:language:install`.
 
+### Seguridad
+
+- Actualizado `ws` de `8.23.1` a `8.23.4` en `package-lock.json`, corrigiendo
+  `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w` y
+  `GHSA-25qv-j4h4-x525` y restableciendo `npm security audit`.
+
 ## [0.1.0] - 2026-12-29
 
 ### Añadido
@@ -407,4 +413,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-30 09:33 UTC
+Fecha de última modificación: 2026-12-31 02:46 UTC
