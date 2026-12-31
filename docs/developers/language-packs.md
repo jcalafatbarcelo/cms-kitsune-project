@@ -187,6 +187,22 @@ predeterminados y la marca de URL general. Ante fallo de validación o de
 sustitución restaura los catálogos anteriores y no deja archivos parciales. La
 actualización no emite `LanguageInstalled`.
 
+Las operaciones de instalación y actualización, desde la captura previa hasta
+completar la escritura, la transacción/commit y el rollback, y las peticiones HTTP
+del backoffice y del frontend público mantienen un lock de fichero entre procesos
+compartido/exclusivo (`flock`): escritura exclusiva para packs y lectura
+compartida durante toda la petición. Así un lector nunca observa Core nuevo con
+Base viejo ni etiquetas mezcladas durante una sustitución, y cualquier fallo
+libera el lock en `finally`.
+
+El middleware global cubre respuestas síncronas de backoffice y frontend público,
+pero no mantiene el lock hasta después de devolver una respuesta diferida o
+`StreamedResponse` ni durante renderizados de excepciones fuera del pipeline. No
+existen respuestas streaming actuales que lean catálogos; cualquier respuesta
+diferida futura que los lea durante su render debe envolver ese render en el
+lock compartido (`LanguagePackLock::shared()`) o ampliar el middleware para
+cubrir su ciclo de vida.
+
 ## Estructura del repositorio independiente
 
 El pack se versiona en su propio repositorio, por ejemplo
@@ -208,9 +224,14 @@ kitsune-language-es_ES/
 
 - El repositorio contiene datos, documentación y configuración de CI; no debe
   incluir archivos PHP, scripts ni ejecutables. El validador rechaza esas
-  extensiones dentro del pack.
-- Los catálogos deben mantenerse completos respecto al tag compatible del CMS.
-  No se eliminan ni inventan claves fuera de su `en.json`.
+  extensiones y cualquier archivo fuera de la allowlist dentro del pack,
+  incluidos los metadatos `.git`; para validar un checkout local debe usarse una
+  exportación sin `.git` (del working tree, o `git archive` si no hay cambios sin
+  commit) o un directorio limpio.
+- Los catálogos deben mantenerse completos respecto al `en.json` del tag
+  compatible del CMS, que es el inventario canónico de claves: conservar las
+  traducciones de claves sin cambios, añadir las claves nuevas definidas por ese
+  tag y eliminar las que ese tag ya no define, sin inventar claves fuera de él.
 - Cada cambio de traducciones o metadatos debe validarse contra el tag exacto del
   CMS compatible antes de publicarse. Un cambio de claves en el CMS exige
   actualizar el pack y su `requires.cms` cuando cambie la serie compatible.
@@ -243,6 +264,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: pack
+
+      - name: Export pack data without Git metadata
+        run: rm -rf pack/.git
 
       - name: Resolve compatible CMS tag
         id: cms-tag
@@ -307,14 +331,16 @@ aplicación ni scripts ejecutables.
 
 ## Reglas
 
-- No inventar, renombrar ni eliminar claves fuera del `en.json` del tag
-  compatible.
+- Usar el `en.json` del tag compatible como inventario canónico: conservar
+  traducciones de claves sin cambios, añadir claves nuevas del tag y eliminar
+  las que el tag ya no define; no inventar claves fuera de él.
 - Mantener placeholders y pluralización compatibles con `en`.
 - Actualizar `version` al cambiar el pack y `requires.cms` solo a la serie del
   CMS objetivo.
-- No añadir archivos PHP, scripts ni ejecutables ni enlaces simbólicos.
-- Validar con el scaffold/validador y la documentación del tag exacto del CMS
-  compatible; no finalizar sin validación verde.
+- No añadir archivos PHP, scripts, ejecutables, enlaces simbólicos ni metadatos
+  `.git`.
+- Validar una exportación sin `.git` con el scaffold/validador y la documentación
+  del tag exacto del CMS compatible; no finalizar sin validación verde.
 - Si falla la red o no existe el tag compatible, detenerse y comunicarlo.
 ```
 
@@ -323,10 +349,12 @@ aplicación ni scripts ejecutables.
 1. Leer `manifest.json` y el `en.json` del CMS compatible con `requires.cms`.
 2. Obtener el tag exacto del CMS compatible y usar su `cms:language:pack:validate`,
    `cms:language:pack:scaffold` y documentación canónica; no mezclar versiones.
-3. Traducir los valores de Core y Base sin alterar claves, placeholders ni
-   pluralización, y actualizar `version` y metadatos cuando corresponda.
-4. Ejecutar la validación contra ese mismo tag. Si falla, corregir y repetir; no
-   cerrar el trabajo sin validación verde.
+3. Sincronizar el inventario de claves con el `en.json` del tag: conservar las
+   traducciones de claves sin cambios, traducir las claves nuevas definidas por
+   ese tag y eliminar las que ya no define; mantener placeholders, pluralización,
+   `version` y metadatos coherentes.
+4. Exportar el pack sin `.git` y ejecutar la validación contra ese mismo tag. Si
+   falla, corregir y repetir; no cerrar el trabajo sin validación verde.
 
 La skill `language-pack-authoring` del catálogo de skills del proyecto concreta
 este flujo autónomo, incluida la resolución del tag en GitHub y el requisito de

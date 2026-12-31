@@ -82,6 +82,20 @@ class TemplateUiCatalogs
             return null;
         }
 
+        $baseCatalog = $path.DIRECTORY_SEPARATOR.'en.json';
+
+        if (! file_exists($baseCatalog) && ! is_link($baseCatalog) && $template->identifier !== 'base') {
+            if ($locale !== 'en') {
+                $this->reportIgnoredLocalizedCatalog(
+                    $template->identifier,
+                    $locale,
+                    'The template UI catalog base file is missing.',
+                );
+            }
+
+            return null;
+        }
+
         $repository = new UiCatalogRepository($path, $template->identifier);
         $base = $repository->snapshot('en');
 

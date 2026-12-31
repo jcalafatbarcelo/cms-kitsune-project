@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Modules\Core\Language\Events\LanguageInstalled;
+use Modules\Core\Language\Exceptions\LanguageOperationException;
 use Modules\Core\Language\Models\Language;
 use Modules\Core\Language\Services\LanguagePackCatalogWriter;
 use Modules\Core\Language\Services\LanguagePackManager;
@@ -116,12 +117,13 @@ test('scaffold rejects existing files and non-empty directories without overwrit
     mkdir($empty);
     $this->artisan('cms:language:pack:scaffold', [
         'locale' => 'es_ES',
-        'directory' => $empty,
+        'directory' => $empty.DIRECTORY_SEPARATOR.'.',
         '--url-prefix' => 'es-es',
         '--name' => 'Spanish (Spain)',
         '--native-name' => 'Español (España)',
     ])->assertSuccessful();
-    expect(is_file($empty.DIRECTORY_SEPARATOR.'manifest.json'))->toBeTrue();
+    expect(is_file($empty.DIRECTORY_SEPARATOR.'manifest.json'))->toBeTrue()
+        ->and(is_dir($root.DIRECTORY_SEPARATOR.'empty'))->toBeTrue();
 });
 
 test('scaffold rejects a symbolic link destination without modifying its target', function () {
@@ -135,7 +137,7 @@ test('scaffold rejects a symbolic link destination without modifying its target'
 
     $this->artisan('cms:language:pack:scaffold', [
         'locale' => 'es_ES',
-        'directory' => $link.DIRECTORY_SEPARATOR,
+        'directory' => $link.DIRECTORY_SEPARATOR.'.',
         '--url-prefix' => 'es-es',
         '--name' => 'Spanish (Spain)',
         '--native-name' => 'Español (España)',
@@ -146,6 +148,101 @@ test('scaffold rejects a symbolic link destination without modifying its target'
         ->and(file_exists($target.DIRECTORY_SEPARATOR.'manifest.json'))->toBeFalse()
         ->and(file_exists($link.DIRECTORY_SEPARATOR.'manifest.json'))->toBeFalse();
 })->skip(PHP_OS_FAMILY === 'Windows', 'Symbolic link tests run in CI on Linux.');
+
+test('scaffold rejects symbolic link ancestors without writing into their target', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-scaffold-ancestor-symlink');
+    $this->cleanup[] = $root;
+    $target = $root.DIRECTORY_SEPARATOR.'target';
+    $targetSub = $target.DIRECTORY_SEPARATOR.'sub';
+    mkdir($targetSub, 0777, true);
+    $link = $root.DIRECTORY_SEPARATOR.'link';
+    symlink($target, $link);
+
+    $this->artisan('cms:language:pack:scaffold', [
+        'locale' => 'es_ES',
+        'directory' => $link.DIRECTORY_SEPARATOR.'sub'.DIRECTORY_SEPARATOR.'pack',
+        '--url-prefix' => 'es-es',
+        '--name' => 'Spanish (Spain)',
+        '--native-name' => 'Español (España)',
+    ])->expectsOutputToContain('symbolic link')->assertFailed();
+
+    expect(is_link($link))->toBeTrue()
+        ->and(file_exists($targetSub.DIRECTORY_SEPARATOR.'pack'))->toBeFalse()
+        ->and(glob($targetSub.DIRECTORY_SEPARATOR.'.language-pack-*') ?: [])->toBe([]);
+})->skip(PHP_OS_FAMILY === 'Windows', 'Symbolic link tests run in CI on Linux.');
+
+test('catalog writer enforces configured allowed directories when method argument is omitted', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-writer-allowed');
+    $this->cleanup[] = $root;
+    $allowed = $root.DIRECTORY_SEPARATOR.'allowed';
+    $outside = $root.DIRECTORY_SEPARATOR.'outside';
+    mkdir($allowed);
+    mkdir($outside);
+    $writer = new LanguagePackCatalogWriter([$allowed]);
+    $outsideFile = $outside.DIRECTORY_SEPARATOR.'es_ES.json';
+
+    expect(fn () => $writer->capture([$outsideFile]))
+        ->toThrow(LanguageOperationException::class, 'outside its allowed directory')
+        ->and(fn () => $writer->write([$outsideFile => '{}']))
+        ->toThrow(LanguageOperationException::class, 'outside its allowed directory')
+        ->and(fn () => $writer->restore([$outsideFile => '{}']))
+        ->toThrow(LanguageOperationException::class, 'outside its allowed directory')
+        ->and(file_exists($outsideFile))->toBeFalse();
+
+    $emptyWriter = new LanguagePackCatalogWriter([]);
+    expect(fn () => $emptyWriter->write([$outsideFile => '{}']))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $emptyWriter->capture([$outsideFile]))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $emptyWriter->restore([$outsideFile => '{}']))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(file_exists($outsideFile))->toBeFalse();
+
+    $defaultWriter = new LanguagePackCatalogWriter;
+    expect(fn () => $defaultWriter->write([$outsideFile => '{}'], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $defaultWriter->capture([$outsideFile], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $defaultWriter->restore([$outsideFile => '{}'], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(file_exists($outsideFile))->toBeFalse();
+
+    $insideFile = $allowed.DIRECTORY_SEPARATOR.'es_ES.json';
+    $writer->write([$insideFile => '{"core::language.installed":"Idioma :locale instalado."}']);
+    expect(file_get_contents($insideFile))->toBe('{"core::language.installed":"Idioma :locale instalado."}');
+});
+
+test('catalog writer handles empty inputs according to the effective allowlist', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-writer-empty');
+    $this->cleanup[] = $root;
+    $allowed = $root.DIRECTORY_SEPARATOR.'allowed';
+    mkdir($allowed);
+    $defaultWriter = new LanguagePackCatalogWriter;
+
+    expect($defaultWriter->capture([]))->toBe([]);
+    expect(fn () => $defaultWriter->restore([]))->not->toThrow(LanguageOperationException::class);
+    expect(fn () => $defaultWriter->write([]))->not->toThrow(LanguageOperationException::class);
+
+    $explicitWriter = new LanguagePackCatalogWriter([$allowed]);
+    expect($explicitWriter->capture([]))->toBe([]);
+    expect(fn () => $explicitWriter->restore([]))->not->toThrow(LanguageOperationException::class);
+    expect(fn () => $explicitWriter->write([]))->not->toThrow(LanguageOperationException::class);
+
+    expect(fn () => $defaultWriter->write([], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $defaultWriter->capture([], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $defaultWriter->restore([], []))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.');
+
+    $emptyWriter = new LanguagePackCatalogWriter([]);
+    expect(fn () => $emptyWriter->write([]))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $emptyWriter->capture([]))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.')
+        ->and(fn () => $emptyWriter->restore([]))
+        ->toThrow(LanguageOperationException::class, 'No allowed catalog directory is configured.');
+});
 
 test('packs cannot target the base locale en and never modify canonical English catalogs', function () {
     $root = LanguagePackFixture::tempDirectory('language-pack-en-guard');
@@ -538,6 +635,70 @@ test('update rejects incompatible packs and restores catalogs when replacement f
     expect(file_get_contents($coreFile))->toBe($coreBefore)
         ->and(file_get_contents($baseFile))->toBe($baseBefore);
 });
+
+test('symbolic link ancestors are rejected by install update and catalog writer without writing outside', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-symlink-ancestor');
+    $this->cleanup[] = $root;
+    $target = $root.DIRECTORY_SEPARATOR.'target';
+    $targetLang = $target.DIRECTORY_SEPARATOR.'lang';
+    mkdir($targetLang, 0777, true);
+    copy(base_path('Modules/Core/Resources/lang/en.json'), $targetLang.DIRECTORY_SEPARATOR.'en.json');
+    $link = $root.DIRECTORY_SEPARATOR.'core-link';
+    symlink($target, $link);
+    $linkedCoreDirectory = $link.DIRECTORY_SEPARATOR.'lang';
+    $validator = new LanguagePackValidator(
+        new CmsVersion(base_path('VERSION')),
+        $linkedCoreDirectory,
+        $this->templatesRoot,
+    );
+    $pack = LanguagePackFixture::writePack($root.DIRECTORY_SEPARATOR.'pack');
+
+    $this->app->instance(
+        LanguagePackManager::class,
+        new LanguagePackManager($validator, new LanguagePackCatalogWriter),
+    );
+    $this->artisan('cms:language:pack:install', ['path' => $pack])
+        ->expectsOutputToContain('symbolic link')
+        ->assertFailed();
+    expect(file_exists($targetLang.DIRECTORY_SEPARATOR.'es_ES.json'))->toBeFalse()
+        ->and(Language::query()->where('locale', 'es_ES')->exists())->toBeFalse();
+
+    $now = now();
+    DB::table('languages')->insert([
+        'locale' => 'es_ES',
+        'url_prefix' => 'es-es',
+        'name' => 'Spanish (Spain)',
+        'native_name' => 'Español (España)',
+        'text_direction' => 'ltr',
+        'is_active' => true,
+        'is_url_general' => false,
+        'installed_at' => $now,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $oldCore = $targetLang.DIRECTORY_SEPARATOR.'es_ES.json';
+    file_put_contents($oldCore, 'old-core');
+    $updated = LanguagePackFixture::writePack(
+        $root.DIRECTORY_SEPARATOR.'updated',
+        coreLines: [...LanguagePackFixture::coreLines(), 'core::language.installed' => 'Nuevo :locale instalado.'],
+    );
+    $this->artisan('cms:language:pack:update', ['path' => $updated])
+        ->expectsOutputToContain('symbolic link')
+        ->assertFailed();
+    expect(file_get_contents($oldCore))->toBe('old-core');
+
+    $outside = $root.DIRECTORY_SEPARATOR.'writer-target';
+    mkdir($outside);
+    $writerLink = $root.DIRECTORY_SEPARATOR.'writer-link';
+    symlink($outside, $writerLink);
+    $writer = new LanguagePackCatalogWriter;
+    $linkedDestination = $writerLink.DIRECTORY_SEPARATOR.'es_ES.json';
+
+    expect(fn () => $writer->capture([$linkedDestination]))->toThrow(LanguageOperationException::class, 'symbolic link')
+        ->and(fn () => $writer->write([$linkedDestination => '{}']))->toThrow(LanguageOperationException::class)
+        ->and(fn () => $writer->restore([$linkedDestination => '{}']))->toThrow(LanguageOperationException::class)
+        ->and(file_exists($outside.DIRECTORY_SEPARATOR.'es_ES.json'))->toBeFalse();
+})->skip(PHP_OS_FAMILY === 'Windows', 'Symbolic link tests run in CI on Linux.');
 
 test('update can add the Base catalog to an existing v2 installation without touching its registration', function () {
     $root = LanguagePackFixture::tempDirectory('language-pack-update-legacy');

@@ -123,7 +123,9 @@ test('a template without a catalog directory logs one deduplicated warning and k
         $effective = new CmsTemplate(['id' => 1, 'identifier' => 'acme', 'directory' => 'Acme']);
         $presentation = new CmsTemplate(['id' => 2, 'identifier' => 'base', 'directory' => 'Base']);
 
-        expect($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+        expect($effective->id)->toBe(1)
+            ->and($presentation->id)->toBe(2)
+            ->and($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
             ->toBe('Acceso de administración')
             ->and($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
             ->toBe('Acceso de administración');
@@ -138,6 +140,94 @@ test('a template without a catalog directory logs one deduplicated warning and k
             ->and($directoryWarnings[0][1]['locale'])->toBe('es_ES')
             ->and($directoryWarnings[0][1]['reason'])->toBeString()->not->toBe('')
             ->and(mb_strlen($directoryWarnings[0][1]['reason']))->toBeLessThanOrEqual(200);
+    } finally {
+        LanguagePackFixture::remove($root);
+    }
+});
+
+test('a custom template without en catalog ignores its localized file and falls back to presentation or key', function () {
+    $root = templateFallbackRoot();
+    $acmeLang = $root.DIRECTORY_SEPARATOR.'Acme'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang';
+    mkdir($acmeLang, 0777, true);
+    LanguagePackFixture::writeJson($acmeLang.DIRECTORY_SEPARATOR.'es_ES.json', [
+        'acme::admin.login.title' => 'Acceso acme',
+    ]);
+    $warnings = [];
+    $logger = Mockery::mock(LoggerInterface::class);
+    $logger->shouldReceive('warning')->andReturnUsing(function (string $message, array $context = []) use (&$warnings): void {
+        $warnings[] = [$message, $context];
+    });
+
+    try {
+        $catalogs = new TemplateUiCatalogs($root, $logger);
+        $effective = new CmsTemplate(['id' => 1, 'identifier' => 'acme', 'directory' => 'Acme']);
+        $presentation = new CmsTemplate(['id' => 2, 'identifier' => 'base', 'directory' => 'Base']);
+
+        config(['core.ui_catalog_fallback_mode' => 'base']);
+        expect($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toBe('Administrator sign in')
+            ->and($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toBe('Administrator sign in');
+
+        config(['core.ui_catalog_fallback_mode' => 'key']);
+        expect($catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toBe('admin.login.title');
+
+        $customWarnings = array_values(array_filter(
+            $warnings,
+            fn (array $warning): bool => $warning[0] === 'A localized template UI catalog was ignored.'
+                && $warning[1]['owner'] === 'acme',
+        ));
+
+        expect($customWarnings)->toHaveCount(1)
+            ->and($customWarnings[0][1]['locale'])->toBe('es_ES')
+            ->and($customWarnings[0][1]['reason'])->toBeString()->not->toBe('')
+            ->and(mb_strlen($customWarnings[0][1]['reason']))->toBeLessThanOrEqual(200);
+
+        config(['core.ui_catalog_fallback_mode' => 'base']);
+        expect(fn () => $catalogs->validateStandard($effective, $presentation))->not->toThrow(Throwable::class);
+    } finally {
+        LanguagePackFixture::remove($root);
+    }
+});
+
+test('a custom template with invalid en catalog keeps the structural failure', function () {
+    $root = templateFallbackRoot();
+    $acmeLang = $root.DIRECTORY_SEPARATOR.'Acme'.DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang';
+    mkdir($acmeLang, 0777, true);
+    file_put_contents($acmeLang.DIRECTORY_SEPARATOR.'en.json', '{');
+
+    try {
+        config(['core.ui_catalog_fallback_mode' => 'base']);
+        $catalogs = new TemplateUiCatalogs($root, new NullLogger);
+        $effective = new CmsTemplate(['id' => 1, 'identifier' => 'acme', 'directory' => 'Acme']);
+        $presentation = new CmsTemplate(['id' => 2, 'identifier' => 'base', 'directory' => 'Base']);
+
+        expect(fn () => $catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toThrow(CatalogValidationException::class);
+    } finally {
+        LanguagePackFixture::remove($root);
+    }
+});
+
+test('a custom template without catalog directory does not hide Base en catalog failures', function () {
+    $root = templateFallbackRoot();
+    $baseEn = $root.DIRECTORY_SEPARATOR.'Base'.DIRECTORY_SEPARATOR.'Resources'
+        .DIRECTORY_SEPARATOR.'lang'.DIRECTORY_SEPARATOR.'en.json';
+
+    try {
+        $catalogs = new TemplateUiCatalogs($root, new NullLogger);
+        $effective = new CmsTemplate(['id' => 1, 'identifier' => 'acme', 'directory' => 'Acme']);
+        $presentation = new CmsTemplate(['id' => 2, 'identifier' => 'base', 'directory' => 'Base']);
+        config(['core.ui_catalog_fallback_mode' => 'base']);
+
+        unlink($baseEn);
+        expect(fn () => $catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toThrow(CatalogValidationException::class);
+
+        file_put_contents($baseEn, '{');
+        expect(fn () => $catalogs->text($effective, $presentation, 'admin.login.title', 'es_ES'))
+            ->toThrow(CatalogValidationException::class);
     } finally {
         LanguagePackFixture::remove($root);
     }

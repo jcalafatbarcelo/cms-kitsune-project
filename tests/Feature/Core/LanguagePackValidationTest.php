@@ -195,6 +195,23 @@ test('pack directory structure, unsafe files and catalogs are rejected with owne
     file_put_contents($allowedDocs.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'guia.md', '# Guía');
     expect($this->validator->validate($allowedDocs)->locale)->toBe('es_ES');
 
+    $gitMetadata = LanguagePackFixture::writePack($root.DIRECTORY_SEPARATOR.'git-metadata');
+    mkdir($gitMetadata.DIRECTORY_SEPARATOR.'.git', 0777, true);
+    file_put_contents($gitMetadata.DIRECTORY_SEPARATOR.'.git'.DIRECTORY_SEPARATOR.'config', "[core]\n");
+    expect(fn () => $this->validator->validate($gitMetadata))
+        ->toThrow(LanguageOperationException::class, '.git');
+
+    $emptyGit = LanguagePackFixture::writePack($root.DIRECTORY_SEPARATOR.'empty-git');
+    mkdir($emptyGit.DIRECTORY_SEPARATOR.'.git');
+    expect(fn () => $this->validator->validate($emptyGit))
+        ->toThrow(LanguageOperationException::class, '.git');
+
+    $allowedGitFile = LanguagePackFixture::writePack($root.DIRECTORY_SEPARATOR.'allowed-git-file');
+    mkdir($allowedGitFile.DIRECTORY_SEPARATOR.'.git');
+    file_put_contents($allowedGitFile.DIRECTORY_SEPARATOR.'.git'.DIRECTORY_SEPARATOR.'notes.md', '# notes');
+    expect(fn () => $this->validator->validate($allowedGitFile))
+        ->toThrow(LanguageOperationException::class, '.git');
+
     $invalidCatalogJson = LanguagePackFixture::writePack($root.DIRECTORY_SEPARATOR.'invalid-catalog-json');
     file_put_contents(
         $invalidCatalogJson.DIRECTORY_SEPARATOR.'catalogs'.DIRECTORY_SEPARATOR.'core'.DIRECTORY_SEPARATOR.'es_ES.json',
@@ -262,6 +279,35 @@ test('pack directory structure, unsafe files and catalogs are rejected with owne
         ->toThrow(CatalogValidationException::class, '10,000');
 });
 
+test('manifest names count UTF-8 characters and reject Unicode control characters', function () {
+    $root = LanguagePackFixture::tempDirectory('language-pack-unicode-names');
+    $this->cleanup[] = $root;
+
+    $multibyte = str_repeat('é', 100);
+    expect(strlen($multibyte))->toBeGreaterThan(100);
+    $accepted = LanguagePackFixture::writePack(
+        $root.DIRECTORY_SEPARATOR.'accepted',
+        LanguagePackFixture::manifest(['name' => $multibyte, 'native_name' => 'Español 😀']),
+    );
+    $pack = $this->validator->validate($accepted);
+    expect($pack->name)->toBe($multibyte)
+        ->and($pack->nativeName)->toBe('Español 😀');
+
+    $tooLong = LanguagePackFixture::writePack(
+        $root.DIRECTORY_SEPARATOR.'too-long',
+        LanguagePackFixture::manifest(['name' => str_repeat('é', 101)]),
+    );
+    expect(fn () => $this->validator->validate($tooLong))
+        ->toThrow(LanguageOperationException::class, 'name');
+
+    $control = LanguagePackFixture::writePack(
+        $root.DIRECTORY_SEPARATOR.'control',
+        LanguagePackFixture::manifest(['native_name' => "Espa\u{0085}ol"]),
+    );
+    expect(fn () => $this->validator->validate($control))
+        ->toThrow(LanguageOperationException::class, 'native_name');
+});
+
 test('pluralization mismatches are rejected with owner and key context', function () {
     LanguagePackFixture::remove($this->coreDirectory);
     $this->coreDirectory = LanguagePackFixture::coreDirectory([
@@ -301,6 +347,21 @@ test('symbolic links inside a pack and as the pack root are rejected', function 
     symlink($root.DIRECTORY_SEPARATOR.'pack', $rootLink);
 
     expect(fn () => $this->validator->validate($rootLink.DIRECTORY_SEPARATOR))
+        ->toThrow(LanguageOperationException::class, 'accessible directory');
+
+    $realParent = $root.DIRECTORY_SEPARATOR.'real-parent';
+    mkdir($realParent);
+    $cleanPack = LanguagePackFixture::writePack($realParent.DIRECTORY_SEPARATOR.'pack');
+    $linkedParent = $root.DIRECTORY_SEPARATOR.'linked-parent';
+    symlink($realParent, $linkedParent);
+    $linkedPack = $root.DIRECTORY_SEPARATOR.'clean-pack-link';
+    symlink($cleanPack, $linkedPack);
+
+    expect(fn () => $this->validator->validate($linkedPack.DIRECTORY_SEPARATOR.'.'))
+        ->toThrow(LanguageOperationException::class, 'accessible directory')
+        ->and(fn () => $this->validator->validate($linkedParent.DIRECTORY_SEPARATOR.'pack'))
+        ->toThrow(LanguageOperationException::class, 'accessible directory')
+        ->and(fn () => $this->validator->validate($cleanPack.DIRECTORY_SEPARATOR.'.'))
         ->toThrow(LanguageOperationException::class, 'accessible directory');
 })->skip(PHP_OS_FAMILY === 'Windows', 'Symbolic link tests run in CI on Linux.');
 

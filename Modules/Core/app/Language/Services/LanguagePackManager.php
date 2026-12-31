@@ -19,10 +19,15 @@ class LanguagePackManager
 {
     private const SCAFFOLD_VERSION = '0.1.0';
 
+    private readonly LanguagePackLock $lock;
+
     public function __construct(
         private readonly LanguagePackValidator $validator,
         private readonly LanguagePackCatalogWriter $writer,
-    ) {}
+        ?LanguagePackLock $lock = null,
+    ) {
+        $this->lock = $lock ?? new LanguagePackLock(storage_path('framework/cache/language-pack.lock'));
+    }
 
     public function validate(string $path): LanguagePack
     {
@@ -60,11 +65,9 @@ class LanguagePackManager
             'catalogs' => ['core' => true, 'base' => true],
         ];
 
-        $destination = rtrim($directory, '/\\');
+        $destination = $this->normalizeScaffoldDestination($directory);
+        CatalogPathGuard::assertCanonicalPathComponents($destination, 'The scaffold destination directory');
 
-        if ($destination === '') {
-            throw new LanguageOperationException('The scaffold destination directory is invalid.');
-        }
         if (is_link($destination)) {
             throw new LanguageOperationException("Destination [$directory] cannot be a symbolic link.");
         }
@@ -84,8 +87,15 @@ class LanguagePackManager
         $coreCatalog = $this->validator->ownerEnglishCatalog('core');
         $baseCatalog = $this->validator->ownerEnglishCatalog('base');
 
-        $parent = dirname($destination);
-        $createdDirectories = $this->ensureDirectoryTree($parent);
+        $parentPath = dirname($destination);
+
+        if ($parentPath === '.') {
+            $parentPath = (string) getcwd();
+        }
+
+        $createdDirectories = $this->ensureDirectoryTree($parentPath);
+        $parent = CatalogPathGuard::canonicalDirectory($parentPath, 'The scaffold destination parent directory');
+        $destination = $parent.DIRECTORY_SEPARATOR.basename($destination);
         $staging = $parent.DIRECTORY_SEPARATOR.'.language-pack-'.bin2hex(random_bytes(8));
         $removedEmptyDestination = false;
 
@@ -151,56 +161,68 @@ class LanguagePackManager
     public function install(string $path): Language
     {
         $pack = $this->validator->validate($path);
-        $files = $this->catalogFiles($pack);
-        $previous = $this->writer->capture(array_keys($files));
-        $written = false;
 
         try {
-            return $this->transaction(function () use ($pack, $files, &$written) {
-                LanguageSetting::query()->lockForUpdate()->findOrFail(1);
+            return $this->lock->exclusive(function () use ($pack) {
+                [$files, $allowedDirectories] = $this->catalogPlan($pack);
+                $previous = $this->writer->capture(array_keys($files), $allowedDirectories);
+                $written = false;
 
-                if (Language::query()->where('locale', $pack->locale)->exists()) {
-                    throw new LanguageOperationException("Language [{$pack->locale}] is already installed.");
-                }
-
-                if (Language::query()->where('url_prefix', $pack->urlPrefix)->exists()) {
-                    throw new LanguageOperationException("URL prefix [{$pack->urlPrefix}] is already installed.");
-                }
-
-                $this->writer->write($files);
-                $written = true;
-
-                $language = Language::query()->create([
-                    'locale' => $pack->locale,
-                    'url_prefix' => $pack->urlPrefix,
-                    'name' => $pack->name,
-                    'native_name' => $pack->nativeName,
-                    'text_direction' => $pack->textDirection,
-                    'is_active' => false,
-                    'is_url_general' => $pack->isUrlGeneral,
-                    'installed_at' => now(),
-                ]);
-
-                LanguageInstalled::dispatch($language);
-
-                return $language;
-            });
-        } catch (Throwable $exception) {
-            if ($written) {
                 try {
-                    $this->writer->restore($previous);
-                } catch (Throwable $restoreError) {
+                    return $this->transaction(function () use ($pack, $files, $allowedDirectories, &$written) {
+                        LanguageSetting::query()->lockForUpdate()->findOrFail(1);
+
+                        if (Language::query()->where('locale', $pack->locale)->exists()) {
+                            throw new LanguageOperationException("Language [{$pack->locale}] is already installed.");
+                        }
+
+                        if (Language::query()->where('url_prefix', $pack->urlPrefix)->exists()) {
+                            throw new LanguageOperationException("URL prefix [{$pack->urlPrefix}] is already installed.");
+                        }
+
+                        $this->writer->write($files, $allowedDirectories);
+                        $written = true;
+
+                        $language = Language::query()->create([
+                            'locale' => $pack->locale,
+                            'url_prefix' => $pack->urlPrefix,
+                            'name' => $pack->name,
+                            'native_name' => $pack->nativeName,
+                            'text_direction' => $pack->textDirection,
+                            'is_active' => false,
+                            'is_url_general' => $pack->isUrlGeneral,
+                            'installed_at' => now(),
+                        ]);
+
+                        LanguageInstalled::dispatch($language);
+
+                        return $language;
+                    });
+                } catch (Throwable $exception) {
+                    if ($written) {
+                        try {
+                            $this->writer->restore($previous, $allowedDirectories);
+                        } catch (Throwable $restoreError) {
+                            throw new LanguageOperationException(
+                                'Language pack installation failed and catalog rollback could not be completed: '.$restoreError->getMessage(),
+                                previous: $exception,
+                            );
+                        }
+                    }
+
+                    if ($exception instanceof LanguageOperationException || $exception instanceof CatalogValidationException) {
+                        throw $exception;
+                    }
+
                     throw new LanguageOperationException(
-                        'Language pack installation failed and catalog rollback could not be completed: '.$restoreError->getMessage(),
+                        'Language pack installation failed: '.$exception->getMessage(),
                         previous: $exception,
                     );
                 }
-            }
-
-            if ($exception instanceof LanguageOperationException || $exception instanceof CatalogValidationException) {
-                throw $exception;
-            }
-
+            });
+        } catch (LanguageOperationException|CatalogValidationException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
             throw new LanguageOperationException(
                 'Language pack installation failed: '.$exception->getMessage(),
                 previous: $exception,
@@ -216,46 +238,60 @@ class LanguagePackManager
     public function update(string $path): Language
     {
         $pack = $this->validator->validate($path);
-        $language = Language::query()->where('locale', $pack->locale)->first();
-
-        if ($language === null) {
-            throw new LanguageOperationException("Language [{$pack->locale}] is not installed.");
-        }
-
-        $registered = [
-            'locale' => $language->locale,
-            'url_prefix' => $language->url_prefix,
-            'is_url_general' => $language->is_url_general,
-            'name' => $language->name,
-            'native_name' => $language->native_name,
-            'text_direction' => $language->text_direction,
-        ];
-        $provided = [
-            'locale' => $pack->locale,
-            'url_prefix' => $pack->urlPrefix,
-            'is_url_general' => $pack->isUrlGeneral,
-            'name' => $pack->name,
-            'native_name' => $pack->nativeName,
-            'text_direction' => $pack->textDirection,
-        ];
-        $mismatches = [];
-
-        foreach ($registered as $field => $value) {
-            if ($provided[$field] !== $value) {
-                $mismatches[] = $field;
-            }
-        }
-
-        if ($mismatches !== []) {
-            throw new LanguageOperationException(
-                'Language pack metadata does not match the installed language for fields ['.implode(', ', $mismatches).'].',
-            );
-        }
-
-        $files = $this->catalogFiles($pack);
 
         try {
-            $this->writer->write($files);
+            return $this->lock->exclusive(function () use ($pack) {
+                $language = Language::query()->where('locale', $pack->locale)->first();
+
+                if ($language === null) {
+                    throw new LanguageOperationException("Language [{$pack->locale}] is not installed.");
+                }
+
+                $registered = [
+                    'locale' => $language->locale,
+                    'url_prefix' => $language->url_prefix,
+                    'is_url_general' => $language->is_url_general,
+                    'name' => $language->name,
+                    'native_name' => $language->native_name,
+                    'text_direction' => $language->text_direction,
+                ];
+                $provided = [
+                    'locale' => $pack->locale,
+                    'url_prefix' => $pack->urlPrefix,
+                    'is_url_general' => $pack->isUrlGeneral,
+                    'name' => $pack->name,
+                    'native_name' => $pack->nativeName,
+                    'text_direction' => $pack->textDirection,
+                ];
+                $mismatches = [];
+
+                foreach ($registered as $field => $value) {
+                    if ($provided[$field] !== $value) {
+                        $mismatches[] = $field;
+                    }
+                }
+
+                if ($mismatches !== []) {
+                    throw new LanguageOperationException(
+                        'Language pack metadata does not match the installed language for fields ['.implode(', ', $mismatches).'].',
+                    );
+                }
+
+                [$files, $allowedDirectories] = $this->catalogPlan($pack);
+
+                try {
+                    $this->writer->write($files, $allowedDirectories);
+                } catch (LanguageOperationException|CatalogValidationException $exception) {
+                    throw $exception;
+                } catch (Throwable $exception) {
+                    throw new LanguageOperationException(
+                        'Language pack update failed: '.$exception->getMessage(),
+                        previous: $exception,
+                    );
+                }
+
+                return $language;
+            });
         } catch (LanguageOperationException|CatalogValidationException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -264,17 +300,49 @@ class LanguagePackManager
                 previous: $exception,
             );
         }
-
-        return $language;
     }
 
-    /** @return array<string, string> */
-    private function catalogFiles(LanguagePack $pack): array
+    /** @return array{array<string, string>, list<string>} */
+    private function catalogPlan(LanguagePack $pack): array
     {
+        $coreDirectory = $this->validator->coreCatalogDirectory();
+        $baseDirectory = $this->validator->baseCatalogDirectory();
+
         return [
-            $this->validator->coreCatalogDirectory().DIRECTORY_SEPARATOR.$pack->locale.'.json' => $pack->coreCatalog,
-            $this->validator->baseCatalogDirectory().DIRECTORY_SEPARATOR.$pack->locale.'.json' => $pack->baseCatalog,
+            [
+                $coreDirectory.DIRECTORY_SEPARATOR.$pack->locale.'.json' => $pack->coreCatalog,
+                $baseDirectory.DIRECTORY_SEPARATOR.$pack->locale.'.json' => $pack->baseCatalog,
+            ],
+            [$coreDirectory, $baseDirectory],
         ];
+    }
+
+    private function normalizeScaffoldDestination(string $directory): string
+    {
+        $path = $directory;
+
+        while (true) {
+            $path = rtrim($path, '/\\');
+
+            if ($path === '' || $path === '.') {
+                break;
+            }
+
+            if (preg_match('#[/\\\\]\.$#', $path) === 1) {
+                $path = substr($path, 0, -2);
+
+                continue;
+            }
+
+            break;
+        }
+
+        if ($path === '' || preg_match('/^[A-Za-z]:$/D', $path) === 1
+            || preg_match('#(?:^|[/\\\\])\.{1,2}(?:[/\\\\]|$)#', $path) === 1) {
+            throw new LanguageOperationException('The scaffold destination directory is invalid or ambiguous.');
+        }
+
+        return $path;
     }
 
     /** @return list<string> */

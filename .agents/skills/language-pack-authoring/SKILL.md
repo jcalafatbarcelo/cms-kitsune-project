@@ -7,10 +7,10 @@ description: "Mantener repositorios independientes de packs de idioma de CMS Kit
 
 ## Objetivo
 
-Mantener un repositorio o directorio de pack de idioma independiente de CMS
-Kitsune como artefacto de datos: leer su `manifest.json` v3, actualizar las
-traducciones de Core y Base sin inventar claves y validarlo con las herramientas
-del tag exacto del CMS compatible declarado en `requires.cms`.
+Crear o mantener un repositorio o directorio de pack de idioma independiente de
+CMS Kitsune como artefacto de datos: leer o generar su `manifest.json` v3,
+actualizar las traducciones de Core y Base sin inventar claves y validarlo con
+las herramientas del tag exacto del CMS compatible declarado en `requires.cms`.
 
 Esta skill trabaja sobre el repositorio del pack, no sobre el repositorio del
 CMS. No instala el pack en el CMS, no ejecuta archivos del pack, no añade código
@@ -32,13 +32,20 @@ ejecutable y no modifica Specs, ADR ni código de CMS Kitsune.
 
 ## Flujo autónomo
 
-1. Confirmar que la tarea es autoría o validación de un pack independiente y que
-   existe `manifest.json` en la raíz del pack. Si la petición pide modificar el
-   CMS, implementar instalación dinámica o tocar Specs/ADR, detenerse y
-   rechazarla.
-2. Leer `manifest.json` completo y validar localmente las claves exactas del
-   contrato v3. Extraer `locale`, `version` y `requires.cms`. Si el manifiesto no
-   es válido o `requires.cms` no tiene formato `X.Y`, detenerse sin continuar.
+1. Confirmar que la tarea es crear, mantener o validar un pack independiente. Si
+   la petición pide modificar el CMS, implementar instalación dinámica o tocar
+   Specs/ADR, detenerse y rechazarla. Distinguir dos modos:
+   - **Creación:** no existe todavía `manifest.json` en el destino; recoger del
+     usuario el locale, la serie `requires.cms` objetivo y los metadatos
+     obligatorios (`url_prefix`, `name`, `native_name`; `text_direction` por
+     defecto `ltr`). Si falta alguno, detenerse y pedirlo.
+   - **Mantenimiento o validación:** exigir un `manifest.json` existente en la
+     raíz del pack; si falta, detenerse.
+2. En mantenimiento o validación, leer `manifest.json` completo y validar
+   localmente las claves exactas del contrato v3; extraer `locale`, `version` y
+   `requires.cms`. Si el manifiesto no es válido o `requires.cms` no tiene
+   formato `X.Y`, detenerse sin continuar. En creación, usar la serie `X.Y`
+   recogida del usuario como `requires.cms`.
 3. Resolver en GitHub el tag exacto del CMS compatible con la serie
    `requires.cms`:
 
@@ -58,36 +65,49 @@ ejecutable y no modifica Specs, ADR ni código de CMS Kitsune.
    las migraciones para que el template Base esté registrado. No usar el
    `VERSION`, los catálogos ni los comandos de otra versión del CMS.
 6. Leer de ese mismo tag `docs/developers/language-packs.md` y los `en.json` de
-   Core y Base. Para un pack nuevo, usar el scaffold del tag:
+   Core y Base. Para **creación**, usar el scaffold del tag en un destino ausente
+   o vacío:
 
    ```shell
    php <cms-tag>/artisan cms:language:pack:scaffold <locale> <pack-directory> \
      --url-prefix=<prefix> --name="<name>" --native-name="<native-name>"
    ```
 
-   Si el pack ya existe, conservar exactamente su conjunto de claves y traducir
-   o actualizar solo los valores; no inventar, renombrar ni eliminar claves.
-   Mantener placeholders, pluralización y límites de `UiCatalogRepository`.
-7. Actualizar `version` del manifiesto cuando cambien los catálogos o metadatos.
+   Después leer el `manifest.json` generado y comprobar `schema_version`,
+   `requires.cms`, `locale` y metadatos; corregir solo si el scaffold no refleja
+   los datos solicitados.
+7. En **mantenimiento**, usar los `en.json` del tag seleccionado como inventario
+   canónico de claves: conservar las traducciones de las claves que no cambian,
+   añadir las claves nuevas que defina ese tag y eliminar las que ese tag ya no
+   define. Sigue prohibido inventar claves fuera de ese inventario. Mantener
+   placeholders, pluralización y límites de `UiCatalogRepository`.
+8. Actualizar `version` del manifiesto cuando cambien los catálogos o metadatos.
    Cambiar `requires.cms` únicamente si el usuario pide apuntar a otra serie;
    después de cambiarlo, repetir la resolución del tag para esa nueva serie.
    Los metadatos `locale`, `url_prefix`, `is_url_general`, `name`, `native_name`
    y `text_direction` deben ser coherentes con el manifiesto y el contrato.
-8. Validar el pack con el validador del mismo tag exacto:
+9. Validar una exportación de datos del pack sin metadatos `.git`, usando el
+   validador del mismo tag exacto. Exporta el working tree excluyendo `.git`
+   (por ejemplo, `rsync -a --exclude='.git' ./ <export-dir>/` o
+   `tar --exclude=.git -cf - . | tar -xf - -C <export-dir>`); `git archive HEAD`
+   solo es válido si todos los cambios están commiteados y con cambios sin
+   commit debe exportarse el working tree:
 
    ```shell
-   php <cms-tag>/artisan cms:language:pack:validate <pack-directory>
+   php <cms-tag>/artisan cms:language:pack:validate <export-dir>
    ```
 
-   La validación usa la base de datos migrada del checkout temporal para
-   registrar Base. Si falla por claves, placeholders, pluralización, formato,
-   compatibilidad, tamaño o archivos no permitidos, corregir y repetir hasta
-   obtener validación verde del mismo tag. No finalizar el trabajo sin esa
-   validación verde ni declarar éxito si solo se ejecutó el validador de otro
-   tag.
-9. Comprobar que el resultado solo contiene datos, documentación y configuración
-   permitida del pack, sin secretos, archivos PHP, scripts, ejecutables ni
-   enlaces simbólicos. Eliminar el checkout temporal si ya no se necesita.
+   El validador rechaza `.git` y cualquier archivo fuera de la allowlist de
+   datos, documentación y CI. La validación usa la base de datos migrada del
+   checkout temporal para registrar Base. Si falla por claves, placeholders,
+   pluralización, formato, compatibilidad, tamaño o archivos no permitidos,
+   corregir y repetir hasta obtener validación verde del mismo tag. No finalizar
+   el trabajo sin esa validación verde ni declarar éxito si solo se ejecutó el
+   validador de otro tag.
+10. Comprobar que el resultado solo contiene datos, documentación y configuración
+    permitida del pack, sin secretos, archivos PHP, scripts, ejecutables,
+    enlaces simbólicos ni metadatos `.git`. Eliminar el checkout temporal si ya
+    no se necesita.
 
 ## Límites
 
@@ -98,7 +118,7 @@ ejecutable y no modifica Specs, ADR ni código de CMS Kitsune.
 - No añadir archivos PHP, scripts, ejecutables, enlaces simbólicos ni
   dependencias ejecutables al pack.
 - No inventar claves ni alterar placeholders/pluralización para hacer pasar la
-  validación.
+  validación; el inventario canónico es el `en.json` del tag compatible.
 - No hacer commit ni push salvo petición expresa del usuario.
 - Detenerse ante fallo de red, tag inexistente, manifiesto inválido o validación
   roja; comunicar el error exacto sin presentar el trabajo como terminado.

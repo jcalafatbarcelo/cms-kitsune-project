@@ -19,6 +19,7 @@ use Modules\Core\Language\Console\ValidateLanguageCommand;
 use Modules\Core\Language\Console\ValidateLanguagePackCommand;
 use Modules\Core\Language\Services\LanguageManager;
 use Modules\Core\Language\Services\LanguagePackCatalogWriter;
+use Modules\Core\Language\Services\LanguagePackLock;
 use Modules\Core\Language\Services\LanguagePackManager;
 use Modules\Core\Language\Services\LanguagePackValidator;
 use Modules\Core\Localization\Console\DisableUiCatalogOverrideCommand;
@@ -111,6 +112,10 @@ class CoreServiceProvider extends ServiceProvider
                 base_path('Templates'),
             ),
         );
+        $this->app->singleton(
+            LanguagePackLock::class,
+            fn () => new LanguagePackLock(storage_path('framework/cache/language-pack.lock')),
+        );
         $this->app->singleton(LanguagePackCatalogWriter::class, fn () => new LanguagePackCatalogWriter);
         $this->app->singleton(
             LanguagePackValidator::class,
@@ -125,6 +130,7 @@ class CoreServiceProvider extends ServiceProvider
             fn ($app) => new LanguagePackManager(
                 $app->make(LanguagePackValidator::class),
                 $app->make(LanguagePackCatalogWriter::class),
+                $app->make(LanguagePackLock::class),
             ),
         );
         $this->app->singleton(TemplateManager::class, fn () => new TemplateManager(base_path('Templates')));

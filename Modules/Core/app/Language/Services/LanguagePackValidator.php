@@ -54,7 +54,7 @@ class LanguagePackValidator
             '2 MiB',
         );
 
-        $this->validateOwnerCatalog('core', $this->coreCatalogDirectory, $locale, $coreBytes);
+        $this->validateOwnerCatalog('core', $this->coreCatalogDirectory(), $locale, $coreBytes);
         $this->validateOwnerCatalog('base', $this->baseCatalogDirectory(), $locale, $baseBytes);
 
         return new LanguagePack(
@@ -73,7 +73,10 @@ class LanguagePackValidator
 
     public function coreCatalogDirectory(): string
     {
-        return $this->coreCatalogDirectory;
+        return CatalogPathGuard::canonicalDirectory(
+            $this->coreCatalogDirectory,
+            'The core UI catalog directory',
+        );
     }
 
     public function baseCatalogDirectory(): string
@@ -84,13 +87,12 @@ class LanguagePackValidator
             throw new LanguageOperationException('The Base template is not registered.');
         }
 
-        $root = realpath($this->templatesRoot);
-        $path = $this->templatesRoot.DIRECTORY_SEPARATOR.$template->directory
+        $root = CatalogPathGuard::canonicalDirectory($this->templatesRoot, 'The templates directory');
+        $path = $root.DIRECTORY_SEPARATOR.$template->directory
             .DIRECTORY_SEPARATOR.'Resources'.DIRECTORY_SEPARATOR.'lang';
-        $resolved = realpath($path);
+        $resolved = CatalogPathGuard::canonicalDirectory($path, 'The Base template language directory');
 
-        if ($root === false || $resolved === false || is_link($path) || ! is_dir($resolved)
-            || ! $this->isWithin($resolved, $root)) {
+        if (! CatalogPathGuard::within($resolved, $root)) {
             throw new LanguageOperationException('The Base template language directory is unavailable or unsafe.');
         }
 
@@ -103,12 +105,7 @@ class LanguagePackValidator
             throw new LanguageOperationException("Unknown UI catalog owner [$owner].");
         }
 
-        $directory = $owner === 'core' ? $this->coreCatalogDirectory : $this->baseCatalogDirectory();
-        $root = realpath($directory);
-
-        if ($root === false || is_link($directory) || ! is_dir($root)) {
-            throw new LanguageOperationException("The UI catalog directory for owner [$owner] is unavailable.");
-        }
+        $root = $owner === 'core' ? $this->coreCatalogDirectory() : $this->baseCatalogDirectory();
 
         return $this->readFile(
             $root,
@@ -140,13 +137,22 @@ class LanguagePackValidator
             throw new LanguageOperationException('The language pack must be an accessible directory.');
         }
 
+        try {
+            CatalogPathGuard::assertCanonicalPathComponents($path, 'The language pack path');
+        } catch (LanguageOperationException $exception) {
+            throw new LanguageOperationException(
+                'The language pack must be an accessible directory: '.$exception->getMessage(),
+                previous: $exception,
+            );
+        }
+
         if (is_link($path) || ! is_dir($path)) {
             throw new LanguageOperationException('The language pack must be an accessible directory.');
         }
 
         $root = realpath($path);
 
-        if ($root === false) {
+        if ($root === false || ! CatalogPathGuard::samePath($root, CatalogPathGuard::absolutePath($path))) {
             throw new LanguageOperationException('The language pack directory could not be resolved.');
         }
 
@@ -205,8 +211,8 @@ class LanguagePackValidator
         foreach (['name', 'native_name'] as $field) {
             if (! is_string($manifest[$field])
                 || $manifest[$field] === ''
-                || strlen($manifest[$field]) > 100
-                || preg_match('/[\x00-\x1F\x7F]/', $manifest[$field])) {
+                || mb_strlen($manifest[$field], 'UTF-8') > 100
+                || preg_match('/\p{Cc}/u', $manifest[$field]) === 1) {
                 throw new LanguageOperationException("Manifest field [$field] is invalid.");
             }
         }
@@ -283,7 +289,7 @@ class LanguagePackValidator
             }
         }
 
-        $this->assertNoUnsafeEntries($root, $root);
+        $this->assertNoUnsafeEntries($root, $root, '');
     }
 
     /** @return list<string> */
@@ -302,7 +308,7 @@ class LanguagePackValidator
         return $names;
     }
 
-    private function assertNoUnsafeEntries(string $directory, string $root): void
+    private function assertNoUnsafeEntries(string $directory, string $root, string $relativePath): void
     {
         foreach (new DirectoryIterator($directory) as $entry) {
             if ($entry->isDot()) {
@@ -311,23 +317,24 @@ class LanguagePackValidator
 
             $path = $entry->getPathname();
             $name = $entry->getFilename();
+            $relative = $relativePath === '' ? $name : $relativePath.'/'.$name;
+
+            if (strtolower($name) === '.git') {
+                throw new LanguageOperationException("The pack cannot contain Git metadata [.git] at [$relative].");
+            }
 
             if (is_link($path)) {
-                throw new LanguageOperationException("The pack contains a symbolic link at [$name].");
+                throw new LanguageOperationException("The pack contains a symbolic link at [$relative].");
             }
 
             if ($entry->isDir()) {
-                if ($name === '.git') {
-                    continue;
-                }
-
                 $resolved = realpath($path);
 
                 if ($resolved === false || ! $this->isWithin($resolved, $root)) {
                     throw new LanguageOperationException('The pack contains a path outside its root.');
                 }
 
-                $this->assertNoUnsafeEntries($path, $root);
+                $this->assertNoUnsafeEntries($path, $root, $relative);
 
                 continue;
             }
@@ -336,11 +343,11 @@ class LanguagePackValidator
                 throw new LanguageOperationException('The pack contains an unsupported filesystem entry.');
             }
 
-            $this->assertDataOnlyFile($entry, $root);
+            $this->assertDataOnlyFile($entry, $root, $relative);
         }
     }
 
-    private function assertDataOnlyFile(SplFileInfo $entry, string $root): void
+    private function assertDataOnlyFile(SplFileInfo $entry, string $root, string $relativePath): void
     {
         $name = $entry->getFilename();
         $extension = strtolower($entry->getExtension());
@@ -348,13 +355,13 @@ class LanguagePackValidator
 
         if (! $this->isAllowedPackFile($name, $extension)) {
             throw new LanguageOperationException(
-                "The pack cannot contain executable or unsupported files [$name].",
+                "The pack cannot contain executable or unsupported files [$relativePath].",
             );
         }
 
         if (DIRECTORY_SEPARATOR !== '\\' && ($entry->getPerms() & 0o111) !== 0) {
             throw new LanguageOperationException(
-                "The pack cannot contain executable files [$name].",
+                "The pack cannot contain executable files [$relativePath].",
             );
         }
 

@@ -11,7 +11,7 @@ final class FailingLanguagePackCatalogWriter extends LanguagePackCatalogWriter
 
     public function __construct(private readonly int $failAt = 2) {}
 
-    protected function writeFile(string $path, string $contents): void
+    protected function writeFile(string $path, string $contents, ?array $allowedDirectories = null): void
     {
         $this->writes++;
 
@@ -19,6 +19,6 @@ final class FailingLanguagePackCatalogWriter extends LanguagePackCatalogWriter
             throw new RuntimeException('Simulated catalog write failure.');
         }
 
-        parent::writeFile($path, $contents);
+        parent::writeFile($path, $contents, $allowedDirectories);
     }
 }

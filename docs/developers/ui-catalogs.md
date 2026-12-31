@@ -104,12 +104,15 @@ Un catálogo localizado de template (`locale !== 'en'`) ausente, incompleto o
 inválido se trata como ausente: no propaga la excepción al render, se omiten sus
 líneas y se aplica el fallback configurado (`en` en modo `base` o clave literal
 en modo `key`). El aviso se deduplica por instancia con propietario, locale y
-motivo acotado, sin valores traducidos ni contenido completo. Los fallos
+motivo acotado, sin valores traducidos ni contenido completo. Un template Custom
+sin `en.json` regular (ausente) tampoco aporta textos propios: su catálogo se trata
+como ausente y permite el fallback estructural a la presentación; si su `en.json`
+está presente pero es inválido mantiene la respuesta `503`. Los fallos
 estructurales del template o de su catálogo `en` (manifiesto ausente o inválido,
 hash no coincidente, presentación no resoluble, Blade inválido, `en.json`
-inválido o clave obligatoria ausente en `en`) mantienen la respuesta `503`.
-`cms:language:validate` sigue fallando si un catálogo de template presente está
-incompleto o inválido, informando del propietario.
+inválido o clave obligatoria ausente en `en`; en particular para Base) mantienen
+la respuesta `503`. `cms:language:validate` sigue fallando si un catálogo de
+template presente está incompleto o inválido, informando del propietario.
 
 Para pluralización se utiliza `choice($key, $number, $locale, $replace)`. El
 selector de Laravel se aplica sobre la línea efectiva, incluida la procedente de

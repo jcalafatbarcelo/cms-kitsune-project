@@ -1,4 +1,4 @@
 interface:
   display_name: "Language pack authoring"
-  short_description: "Mantener repositorios independientes de packs de idioma de CM"
-  default_prompt: "Usa $language-pack-authoring para ejecutar este flujo de forma validada."
+  short_description: "Crear y mantener packs de idioma de CMS Kitsune"
+  default_prompt: "Usa $language-pack-authoring para crear o mantener un pack de idioma de CMS Kitsune."

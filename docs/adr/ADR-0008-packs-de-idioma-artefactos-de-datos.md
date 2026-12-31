@@ -79,8 +79,15 @@ esta necesidad.
    no interactivos `cms:language:pack:validate`, `cms:language:pack:scaffold`,
    `cms:language:pack:install` y `cms:language:pack:update`. La instalación y la
    actualización usan staging, renombrado y copias de seguridad para restaurar
-   catálogos y registro ante fallo. No se añade superficie web, descarga ni
-   instalación dinámica; el alcance dinámico `LOC-08` permanece fuera del MVP.
+   catálogos y registro ante fallo, coordinadas con un lock de fichero entre
+   procesos: exclusivo durante captura, sustitución de ambos catálogos, registro
+   y rollback, y compartido durante toda petición HTTP síncrona del pipeline de
+   backoffice o frontend público para no observar estados mezclados de Core y
+   Base. La garantía no cubre respuestas diferidas o streaming ni renderizados de
+   excepciones fuera del pipeline; esas respuestas deben envolver su render en
+   `LanguagePackLock::shared()` o ampliar el middleware, sin añadir streaming. No
+   se añade superficie web, descarga ni instalación dinámica; el alcance dinámico
+   `LOC-08` permanece fuera del MVP.
 4. Reutilizar `UiCatalogRepository` para validar claves exactas, placeholders,
    pluralización, tamaños y UTF-8, y conservar el contrato `schema_version: 2`
    de `cms:language:install`. `cms:language:validate` valida además los catálogos
