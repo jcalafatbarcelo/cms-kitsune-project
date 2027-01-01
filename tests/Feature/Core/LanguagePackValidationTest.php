@@ -43,7 +43,7 @@ test('a valid v3 pack exposes its metadata and validated catalogs', function () 
         ->and($pack->name)->toBe('Spanish (Spain)')
         ->and($pack->nativeName)->toBe('Español (España)')
         ->and($pack->textDirection)->toBe('ltr')
-        ->and($pack->version)->toBe('0.1.0')
+        ->and($pack->version)->toBe(LanguagePackFixture::currentSeries().'.0')
         ->and($pack->requiresCms)->toBe(LanguagePackFixture::currentSeries())
         ->and(json_decode($pack->coreCatalog, true, flags: JSON_THROW_ON_ERROR))
         ->toBe(LanguagePackFixture::coreLines())
@@ -96,6 +96,7 @@ test('invalid manifest contracts are rejected', function (Closure $mutate, strin
     'requires cms three parts' => [fn (array $m) => [...$m, 'requires' => ['cms' => '0.1.0']], 'requires.cms'],
     'requires cms malformed' => [fn (array $m) => [...$m, 'requires' => ['cms' => 'v0.1']], 'requires.cms'],
     'requires cms incompatible' => [fn (array $m) => [...$m, 'requires' => ['cms' => '9.9']], 'current CMS series'],
+    'version not aligned with cms series' => [fn (array $m) => [...$m, 'version' => '9.9.0'], 'align with CMS series'],
 ]);
 
 test('an unknown VERSION rejects pack validation with an actionable message', function () {

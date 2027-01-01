@@ -1,7 +1,7 @@
 # ADR-0008: Packs de idioma como artefactos de datos independientes
 
 - **Fecha:** 2026-12-30 09:30 UTC
-- **Última actualización:** 2026-12-30 09:30 UTC
+- **Última actualización:** 2026-12-31 18:21 UTC
 - **Estado:** Aceptado
 - **Autores:** Responsable del proyecto y OpenCode (asistencia de redacción)
 - **Reemplaza a:** No aplica
@@ -69,12 +69,14 @@ esta necesidad.
    catálogo arbitrarias. El locale base `en` está reservado y se rechaza en la
    validación, el scaffold, la instalación y la actualización de packs para no
    sobrescribir nunca los `en.json` canónicos de Core y Base.
-2. Declarar en el manifiesto los metadatos del idioma, una `version` SemVer
-   propia del pack en formato `X.Y.Z` y `requires.cms` como serie `X.Y`. El
-   validador comprueba que la serie coincide con `major.minor` de
-   `CmsVersion::current()`. La compatibilidad solo controla las operaciones de
-   pack y no se persiste en `languages`, no desinstala ni invalida idiomas ya
-   instalados y no exige cambios de esquema.
+2. Declarar en el manifiesto los metadatos del idioma, una `version` SemVer del
+   pack en formato `X.Y.Z` alineada a la serie del CMS (`MAJOR.MINOR` igual a
+   `requires.cms`, con parche `Z` para correcciones dentro de la serie) y
+   `requires.cms` como serie `X.Y`. El validador comprueba que la serie coincide
+   con `major.minor` de `CmsVersion::current()` y que `version` comparte esa
+   serie. La compatibilidad solo controla las operaciones de pack y no se
+   persiste en `languages`, no desinstala ni invalida idiomas ya instalados y no
+   exige cambios de esquema.
 3. Mantener la instalación exclusivamente manual y local mediante los comandos
    no interactivos `cms:language:pack:validate`, `cms:language:pack:scaffold`,
    `cms:language:pack:install` y `cms:language:pack:update`. La instalación y la
@@ -126,8 +128,10 @@ esta necesidad.
   en lugar de tumbar el backoffice o el frontend público con un `503`.
 - `cms:language:validate` detecta catálogos de templates presentes incompletos o
   inválidos y señala al propietario para actualizar el pack.
-- El repositorio independiente del pack puede evolucionar con su propia versión
-  sin publicar releases del CMS.
+- El repositorio independiente del pack puede evolucionar con parches de
+  traducción, validación o metadatos dentro de la serie alineada con el CMS sin
+  publicar releases del CMS; un cambio de serie del CMS exige alinear el pack y
+  validarlo contra el nuevo tag.
 
 ## Consecuencias negativas
 

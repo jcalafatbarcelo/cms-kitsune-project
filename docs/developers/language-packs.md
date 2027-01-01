@@ -63,7 +63,7 @@ El manifiesto contiene exactamente estas claves:
     "name": "Spanish (Spain)",
     "native_name": "Español (España)",
     "text_direction": "ltr",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "requires": {
         "cms": "0.2"
     },
@@ -85,14 +85,17 @@ Reglas:
   reservado y se rechaza en `pack:validate`, `pack:scaffold`, `pack:install` y
   `pack:update`; un pack nunca puede sustituir los `en.json` canónicos de Core o
   Base.
-- `version` es la versión SemVer propia del pack en formato `X.Y.Z`, sin prefijo
-  `v`, sin ceros a la izquierda y sin pre-release ni build metadata, igual que el
-  formato de [`VERSION`](../architecture/versioning.md).
+- `version` es la versión SemVer del pack en formato `X.Y.Z`, sin prefijo `v`,
+  sin ceros a la izquierda y sin pre-release ni build metadata, igual que el
+  formato de [`VERSION`](../architecture/versioning.md). Su `MAJOR.MINOR` debe
+  coincidir con `requires.cms`: el pack se alinea a la serie del CMS (`0.2.x` del
+  CMS con `0.2.z` del pack) y usa el parche `Z` para correcciones de traducción,
+  validación o metadatos dentro de la misma serie.
 - `requires.cms` es la serie `X.Y` de versiones del CMS con las que el pack es
   compatible. El validador exige que coincida con `major.minor` de
-  `CmsVersion::current()` leído desde `VERSION`; si `VERSION` falta o no es
-  válido, la operación se rechaza con un mensaje accionable. No se admiten rangos
-  arbitrarios ni una librería SemVer adicional.
+  `CmsVersion::current()` leído desde `VERSION` y que `version` comparta esa misma
+  serie; si `VERSION` falta o no es válido, la operación se rechaza con un mensaje
+  accionable. No se admiten rangos arbitrarios ni una librería SemVer adicional.
 - `catalogs` declara obligatoriamente `core: true` y `base: true`.
 
 `requires.cms` solo controla `cms:language:pack:validate`,
@@ -141,9 +144,9 @@ El comando:
 
 - crea el directorio si no existe y falla si existe con contenido, si es un
   archivo o si es un enlace simbólico; un directorio existente vacío es válido;
-- escribe `manifest.json` con `schema_version: 3`, `version: "0.1.0"`,
-  `requires.cms` derivado de `major.minor` de `VERSION`, `is_url_general: false`
-  y catálogos Core y Base;
+- escribe `manifest.json` con `schema_version: 3`, `version` igual a la serie
+  `X.Y` derivada de `VERSION` seguida de `.0`, `requires.cms` con esa misma serie,
+  `is_url_general: false` y catálogos Core y Base;
 - copia los `en.json` vigentes de Core y Base con el locale indicado para que el
   autor traduzca los valores sin inventar claves;
 - valida el resultado antes de moverlo al destino; si falla, no deja un pack
@@ -335,8 +338,9 @@ aplicación ni scripts ejecutables.
   traducciones de claves sin cambios, añadir claves nuevas del tag y eliminar
   las que el tag ya no define; no inventar claves fuera de él.
 - Mantener placeholders y pluralización compatibles con `en`.
-- Actualizar `version` al cambiar el pack y `requires.cms` solo a la serie del
-  CMS objetivo.
+- Mantener `version` alineada con `requires.cms`: mismo `MAJOR.MINOR` que la serie
+  del CMS y subida del parche `Z` para correcciones dentro de la serie; cambiar
+  `requires.cms` solo al pasar a una nueva serie del CMS.
 - No añadir archivos PHP, scripts, ejecutables, enlaces simbólicos ni metadatos
   `.git`.
 - Validar una exportación sin `.git` con el scaffold/validador y la documentación
@@ -352,7 +356,7 @@ aplicación ni scripts ejecutables.
 3. Sincronizar el inventario de claves con el `en.json` del tag: conservar las
    traducciones de claves sin cambios, traducir las claves nuevas definidas por
    ese tag y eliminar las que ya no define; mantener placeholders, pluralización,
-   `version` y metadatos coherentes.
+   `version` alineada con `requires.cms` y metadatos coherentes.
 4. Exportar el pack sin `.git` y ejecutar la validación contra ese mismo tag. Si
    falla, corregir y repetir; no cerrar el trabajo sin validación verde.
 

@@ -57,7 +57,7 @@ test('scaffold creates a valid v3 pack from the current English catalogs and met
         'name' => 'Spanish (Spain)',
         'native_name' => 'Español (España)',
         'text_direction' => 'ltr',
-        'version' => '0.1.0',
+        'version' => LanguagePackFixture::currentSeries().'.0',
         'requires' => ['cms' => LanguagePackFixture::currentSeries()],
         'catalogs' => ['core' => true, 'base' => true],
     ])->and(LanguagePackFixture::readLines(

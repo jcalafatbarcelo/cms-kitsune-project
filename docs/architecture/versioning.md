@@ -33,7 +33,7 @@ en el repositorio principal. No cada módulo o carpeta recibe una versión propi
 | Producto CMS | `VERSION` en la raíz | Tag `vX.Y.Z` y `CHANGELOG.md` | Incluye app, `Modules/*` y `Templates/Base` distribuidos juntos |
 | Módulo | Hereda la versión del producto | `Modules/<Nombre>/module.json` si se distribuye por separado | No existe todavía versión independiente por módulo |
 | Plantilla | Hereda la versión del producto | `template.json` si se distribuye por separado | `schema_version` del manifiesto no es la versión del producto |
-| Pack de idioma | Independiente de la versión del producto | `manifest.json` (`schema_version: 3`) con `version` y `requires.cms` | `version` es SemVer `X.Y.Z` del pack; `requires.cms` es la serie `X.Y` compatible con `VERSION`, contrastada por los comandos `cms:language:pack:*` |
+| Pack de idioma | Alineada a la serie `X.Y` del producto | `manifest.json` (`schema_version: 3`) con `version` y `requires.cms` | `version` es SemVer `X.Y.Z` y su `MAJOR.MINOR` coincide con `requires.cms`; el parche `Z` cubre correcciones dentro de la serie; `requires.cms` se contrasta con `VERSION` en los comandos `cms:language:pack:*` |
 | Catálogos localizados | No versionados en el repo principal | Artefactos de despliegue o packs | El producto solo distribuye `en` |
 | Contenido editorial | No usa la versión del producto | Base de datos y PageBuilder | No forma parte de un `UI catalog` |
 
@@ -70,12 +70,15 @@ un despliegue se refleja sin limpiar cachés de aplicación.
   módulo o plantilla que se distribuya de forma independiente llevará su versión
   y compatibilidad en su manifiesto (`module.json` o `template.json`) mediante su
   propia Spec y, si procede, ADR. Los packs de idioma usan su `manifest.json`
-  (`schema_version: 3`), que declara `version` propia en SemVer `X.Y.Z` y
-  `requires.cms` con la serie `X.Y` compatible con `VERSION`; su `schema_version`
-  sigue siendo la versión del contrato del manifiesto, no la del pack. La
-  compatibilidad se contrasta con `CmsVersion::current()` en los comandos
-  `cms:language:pack:validate`, `pack:install` y `pack:update`, sin persistirla
-  en `languages` ni usar una librería SemVer adicional.
+  (`schema_version: 3`), con `version` SemVer `X.Y.Z` alineada a la serie del CMS
+  (`MAJOR.MINOR` igual a `requires.cms`) y parche `Z` para correcciones de
+  traducción, validación o metadatos dentro de la misma serie; `requires.cms`
+  declara la serie `X.Y` compatible con `VERSION` y su `schema_version` sigue
+  siendo la versión del contrato del manifiesto, no la del pack. El validador y
+  los comandos `cms:language:pack:validate`, `pack:install` y `pack:update`
+  contrastan `requires.cms` con `CmsVersion::current()` y exigen la alineación
+  `MAJOR.MINOR` de `version`, sin persistirla en `languages` ni usar una librería
+  SemVer adicional.
 - No se versiona Core como excepción: `VERSION` identifica la distribución
   completa. Si Core llegara a distribuirse como paquete independiente, recibiría
   su versión en su manifiesto como cualquier otro módulo.
