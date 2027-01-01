@@ -108,8 +108,8 @@ herramientas manuales para instalarlo.
 - Instalación de catálogos de templates distintos de Base, de módulos con
   catálogos propios o de contenido editorial.
 - Traducción del pack `es_ES` y creación del repositorio independiente
-  `kitsune-language-es_ES`; se abordan después de implementar y liberar esta
-  Spec.
+  `kitsune-language-es_ES`: realizadas tras liberar `v0.2.0`; el pack está
+  publicado como `v0.2.0`, alineado a la serie `0.2` del CMS.
 - Nuevas tablas, columnas, migraciones o cambios en tablas de idiomas.
 - Cambios en el manifiesto `schema_version: 2`, en rutas públicas, en
   presentaciones o en `composer.json`/`package.json`.
@@ -120,8 +120,8 @@ herramientas manuales para instalarlo.
 ### Alcance diferido
 
 - Repositorio `kitsune-language-es_ES`, su `README.md`, `AGENTS.md` mínimo y su
-  workflow de CI real; condición: esta Spec implementada y release `0.2.0`
-  disponible para fijar `requires.cms` y validar contra su tag.
+  workflow de CI real: completado tras el release `0.2.0` como pack `v0.2.0`
+  alineado a la serie `0.2` del CMS y validado contra su tag.
 - Versionado independiente de módulos o templates y packs para templates
   adicionales; se retomarán cuando exista distribución separada de esos
   artefactos.
@@ -174,7 +174,7 @@ exactamente estas claves:
     "name": "Spanish (Spain)",
     "native_name": "Español (España)",
     "text_direction": "ltr",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "requires": {
         "cms": "0.2"
     },
@@ -194,9 +194,12 @@ exactamente estas claves:
 - `locale` no puede ser `en`: el idioma base y sus catálogos `en.json` son
   reservados del producto y ninguna operación de pack puede validar, crear,
   instalar ni actualizar un pack con locale `en`.
-- `version` es la versión SemVer propia del pack en formato `X.Y.Z` sin prefijo
-  `v`, sin ceros a la izquierda y sin pre-release/build metadata, igual que el
-  formato aceptado para `VERSION`.
+- `version` es la versión SemVer del pack en formato `X.Y.Z` sin prefijo `v`,
+  sin ceros a la izquierda y sin pre-release/build metadata, igual que el formato
+  aceptado para `VERSION`. Su `MAJOR.MINOR` debe coincidir con `requires.cms`: el
+  pack se alinea a la serie del CMS y usa el parche `Z` para correcciones de
+  traducción, validación o metadatos dentro de la misma serie. El validador
+  rechaza cualquier desalineación.
 - `requires` es un objeto con exactamente la clave `cms`; su valor es la serie
   `X.Y` de versiones del producto con las que el pack es compatible. El
   validador comprueba que la serie coincide con `major.minor` de
@@ -254,9 +257,10 @@ escritura.
   `--text-direction=ltr` opcional:
   - crea `directorio` si no existe o falla si existe con contenido; nunca
     sobrescribe ni enlaza archivos existentes;
-  - escribe `manifest.json` con `schema_version: 3`, `version: 0.1.0`,
-    `requires.cms` derivado de `major.minor` de `CmsVersion::current()`,
-    `is_url_general: false` y `catalogs` Core y Base;
+  - escribe `manifest.json` con `schema_version: 3`, `version` igual a la serie
+    `X.Y` derivada de `major.minor` de `CmsVersion::current()` seguida de `.0`,
+    `requires.cms` con esa misma serie, `is_url_general: false` y `catalogs` Core
+    y Base;
   - copia los `en.json` vigentes de Core y Base al pack con el locale indicado,
     conservando todas las claves y valores para que el autor traduzca los
     valores sin inventar claves;
@@ -389,9 +393,9 @@ escritura.
 - Un pack puede quedar desactualizado respecto a un release futuro del CMS; el
   validador y el `requires.cms` lo detectan al actualizar o validar contra el
   nuevo tag, y el workflow de CI del repo del pack debe ejecutar esa validación.
-- La creación del repo `kitsune-language-es_ES` y su CI real se difieren hasta
-  que exista el release con estas herramientas; no bloquea la entrega del
-  contrato y los comandos.
+- El repo `kitsune-language-es_ES` está publicado como `v0.2.0` con CI activa;
+  mantener la alineación `X.Y` con el CMS y revalidar sus cambios contra el tag
+  compatible sigue siendo responsabilidad del flujo de autoría del pack.
 
 ### Deuda técnica
 
@@ -406,9 +410,9 @@ escritura.
   `catalogs/base/<locale>.json`; el manifiesto declara versión SemVer del pack,
   `requires.cms` como serie `X.Y` y `catalogs` Core y Base obligatorios.
 - **CA-02:** la validación rechaza manifiestos con schema o claves incorrectas,
-  metadatos inválidos, `locale` `en` reservado, versión inválida o
-  `requires.cms` incompatible con `CmsVersion::current()`; acepta un manifiesto
-  v3 válido y compatible.
+  metadatos inválidos, `locale` `en` reservado, versión inválida, `version`
+  desalineada con `requires.cms` o `requires.cms` incompatible con
+  `CmsVersion::current()`; acepta un manifiesto v3 válido y compatible.
 - **CA-03:** la validación rechaza packs con archivos faltantes, enlaces
   simbólicos, rutas fuera de la raíz, tamaños excesivos o catálogos incompletos,
   sobrantes o con placeholders/pluralización incompatibles, con errores que
@@ -417,9 +421,10 @@ escritura.
   válido y fallo accionable con uno inválido, sin modificar archivos ni base de
   datos.
 - **CA-05:** `cms:language:pack:scaffold` crea un pack válido con catálogos Core
-  y Base copiados de los `en.json` vigentes, `version: 0.1.0`, `requires.cms`
-  acorde al `VERSION` actual y metadatos suministrados; no sobrescribe un
-  directorio con contenido ni deja restos ante fallo.
+  y Base copiados de los `en.json` vigentes, `version` igual a la serie `X.Y` del
+  `VERSION` actual seguida de `.0`, `requires.cms` acorde a esa serie y metadatos
+  suministrados; no sobrescribe un directorio con contenido ni deja restos ante
+  fallo.
 - **CA-06:** `cms:language:pack:install` valida e instala un locale nuevo como
   inactivo, despliega ambos catálogos y emite `LanguageInstalled`; rechaza
   duplicados y conflictos sin cambios; un fallo deja archivos y registro en el

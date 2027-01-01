@@ -254,6 +254,14 @@ class LanguagePackValidator
             );
         }
 
+        $versionSeries = implode('.', array_slice(explode('.', $manifest['version']), 0, 2));
+
+        if ($versionSeries !== $manifest['requires']['cms']) {
+            throw new LanguageOperationException(
+                "Pack version [{$manifest['version']}] must align with CMS series [{$manifest['requires']['cms']}].",
+            );
+        }
+
         return $manifest;
     }
 

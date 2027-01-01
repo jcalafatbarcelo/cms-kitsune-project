@@ -57,7 +57,7 @@ final class LanguagePackFixture
             'name' => 'Spanish (Spain)',
             'native_name' => 'Español (España)',
             'text_direction' => 'ltr',
-            'version' => '0.1.0',
+            'version' => self::currentSeries().'.0',
             'requires' => ['cms' => self::currentSeries()],
             'catalogs' => ['core' => true, 'base' => true],
         ], $overrides);

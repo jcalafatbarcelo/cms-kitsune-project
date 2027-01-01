@@ -104,7 +104,10 @@ el formato de almacenamiento de su contenido.
   incorporará al backoffice en LOC-04.
 - [`docs/developers/language-packs.md`](docs/developers/language-packs.md):
   contrato de packs de idioma `schema_version: 3`, estructura del repositorio
-  independiente, comandos Artisan, actualización y workflow de CI previsto.
+  independiente, comandos Artisan, actualización y workflow de CI.
+- [`kitsune-language-es_ES`](https://github.com/jcalafatbarcelo/kitsune-language-es_ES):
+  pack de idioma español de España (`v0.2.0`, alineado a CMS `0.2`) con catálogos
+  completos de Core y Base y validación en CI.
 - [`docs/administration/pages-and-menus.md`](docs/administration/pages-and-menus.md):
   gestión de Pages, Menus, publicación, home y contenido enriquecido desde el
   backoffice.

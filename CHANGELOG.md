@@ -4,6 +4,15 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 
 El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]
+
+### Modificado
+
+- Packs de idioma alineados a la serie `X.Y` del CMS: `version` del manifiesto
+  comparte `MAJOR.MINOR` con `requires.cms` (parche `Z` para correcciones dentro
+  de la serie), `cms:language:pack:scaffold` genera `X.Y.0` a partir de `VERSION`
+  y el validador rechaza manifiestos desalineados.
+
 ## [0.2.0] - 2026-12-31
 
 ### Añadido
@@ -413,4 +422,4 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 - Configuración generada para Claude Code (`.claude/`, `.mcp.json`), no utilizada
   por el proyecto.
 
-Fecha de última modificación: 2026-12-31 13:34 UTC
+Fecha de última modificación: 2026-12-31 18:21 UTC

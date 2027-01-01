@@ -17,8 +17,6 @@ use Throwable;
 
 class LanguagePackManager
 {
-    private const SCAFFOLD_VERSION = '0.1.0';
-
     private readonly LanguagePackLock $lock;
 
     public function __construct(
@@ -52,6 +50,7 @@ class LanguagePackManager
             throw new LanguageOperationException('The base locale [en] cannot be scaffolded by a language pack.');
         }
 
+        $cmsSeries = $this->validator->currentCmsSeries();
         $manifest = [
             'schema_version' => 3,
             'locale' => $locale,
@@ -60,8 +59,8 @@ class LanguagePackManager
             'name' => $name,
             'native_name' => $nativeName,
             'text_direction' => $textDirection,
-            'version' => self::SCAFFOLD_VERSION,
-            'requires' => ['cms' => $this->validator->currentCmsSeries()],
+            'version' => $cmsSeries.'.0',
+            'requires' => ['cms' => $cmsSeries],
             'catalogs' => ['core' => true, 'base' => true],
         ];
 

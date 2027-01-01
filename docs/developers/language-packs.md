@@ -14,10 +14,12 @@ permisos de escritura sobre `Modules/Core/Resources/lang` y
 instalación desde el backoffice ni ejecución de código del pack; ese lifecycle
 dinámico es `LOC-08` y permanece fuera del MVP/TFM.
 
-La creación del repositorio independiente `kitsune-language-es_ES`, su CI real y
-la traducción completa de `es_ES` se abordan después de esta implementación y de
-disponer de un release con estas herramientas. Este documento define el contrato
-y el flujo que ese repositorio deberá seguir.
+El repositorio independiente de referencia es
+[`kitsune-language-es_ES`](https://github.com/jcalafatbarcelo/kitsune-language-es_ES),
+con versión `v0.2.0` alineada a la serie `0.2` del CMS (`requires.cms: "0.2"`),
+catálogos completos de Core y Base y workflow de validación activo. Este
+documento define el contrato y el flujo que siguen el pack de referencia y
+cualquier pack independiente.
 
 La decisión arquitectónica está registrada en el
 [ADR-0008](../adr/ADR-0008-packs-de-idioma-artefactos-de-datos.md).
@@ -63,7 +65,7 @@ El manifiesto contiene exactamente estas claves:
     "name": "Spanish (Spain)",
     "native_name": "Español (España)",
     "text_direction": "ltr",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "requires": {
         "cms": "0.2"
     },
@@ -85,14 +87,17 @@ Reglas:
   reservado y se rechaza en `pack:validate`, `pack:scaffold`, `pack:install` y
   `pack:update`; un pack nunca puede sustituir los `en.json` canónicos de Core o
   Base.
-- `version` es la versión SemVer propia del pack en formato `X.Y.Z`, sin prefijo
-  `v`, sin ceros a la izquierda y sin pre-release ni build metadata, igual que el
-  formato de [`VERSION`](../architecture/versioning.md).
+- `version` es la versión SemVer del pack en formato `X.Y.Z`, sin prefijo `v`,
+  sin ceros a la izquierda y sin pre-release ni build metadata, igual que el
+  formato de [`VERSION`](../architecture/versioning.md). Su `MAJOR.MINOR` debe
+  coincidir con `requires.cms`: el pack se alinea a la serie del CMS (`0.2.x` del
+  CMS con `0.2.z` del pack) y usa el parche `Z` para correcciones de traducción,
+  validación o metadatos dentro de la misma serie.
 - `requires.cms` es la serie `X.Y` de versiones del CMS con las que el pack es
   compatible. El validador exige que coincida con `major.minor` de
-  `CmsVersion::current()` leído desde `VERSION`; si `VERSION` falta o no es
-  válido, la operación se rechaza con un mensaje accionable. No se admiten rangos
-  arbitrarios ni una librería SemVer adicional.
+  `CmsVersion::current()` leído desde `VERSION` y que `version` comparta esa misma
+  serie; si `VERSION` falta o no es válido, la operación se rechaza con un mensaje
+  accionable. No se admiten rangos arbitrarios ni una librería SemVer adicional.
 - `catalogs` declara obligatoriamente `core: true` y `base: true`.
 
 `requires.cms` solo controla `cms:language:pack:validate`,
@@ -141,9 +146,9 @@ El comando:
 
 - crea el directorio si no existe y falla si existe con contenido, si es un
   archivo o si es un enlace simbólico; un directorio existente vacío es válido;
-- escribe `manifest.json` con `schema_version: 3`, `version: "0.1.0"`,
-  `requires.cms` derivado de `major.minor` de `VERSION`, `is_url_general: false`
-  y catálogos Core y Base;
+- escribe `manifest.json` con `schema_version: 3`, `version` igual a la serie
+  `X.Y` derivada de `VERSION` seguida de `.0`, `requires.cms` con esa misma serie,
+  `is_url_general: false` y catálogos Core y Base;
 - copia los `en.json` vigentes de Core y Base con el locale indicado para que el
   autor traduzca los valores sin inventar claves;
 - valida el resultado antes de moverlo al destino; si falla, no deja un pack
@@ -236,15 +241,15 @@ kitsune-language-es_ES/
   CMS compatible antes de publicarse. Un cambio de claves en el CMS exige
   actualizar el pack y su `requires.cms` cuando cambie la serie compatible.
 
-### Workflow de CI previsto
+### Workflow de CI del pack
 
-El repositorio del pack todavía no existe; este workflow es la plantilla que
-deberá incorporar al crearlo. El checkout del pack se aísla en el subdirectorio
-`pack` y el del CMS en `cms`, de modo que el validador solo recorre el
-subdirectorio del pack y nunca inspecciona el código o las dependencias del CMS.
-Resuelve el tag del CMS compatible con `requires.cms`, usa el validador de ese
-tag exacto y no considera válido el pack si la resolución del tag o la validación
-fallan:
+El repositorio `kitsune-language-es_ES` incluye este workflow en
+`.github/workflows/validate.yml`; se reproduce aquí como contrato para cualquier
+pack independiente. El checkout del pack se aísla en el subdirectorio `pack` y
+el del CMS en `cms`, de modo que el validador solo recorre el subdirectorio del
+pack y nunca inspecciona el código o las dependencias del CMS. Resuelve el tag
+del CMS compatible con `requires.cms`, usa el validador de ese tag exacto y no
+considera válido el pack si la resolución del tag o la validación fallan:
 
 ```yaml
 name: Validate language pack
@@ -335,8 +340,9 @@ aplicación ni scripts ejecutables.
   traducciones de claves sin cambios, añadir claves nuevas del tag y eliminar
   las que el tag ya no define; no inventar claves fuera de él.
 - Mantener placeholders y pluralización compatibles con `en`.
-- Actualizar `version` al cambiar el pack y `requires.cms` solo a la serie del
-  CMS objetivo.
+- Mantener `version` alineada con `requires.cms`: mismo `MAJOR.MINOR` que la serie
+  del CMS y subida del parche `Z` para correcciones dentro de la serie; cambiar
+  `requires.cms` solo al pasar a una nueva serie del CMS.
 - No añadir archivos PHP, scripts, ejecutables, enlaces simbólicos ni metadatos
   `.git`.
 - Validar una exportación sin `.git` con el scaffold/validador y la documentación
@@ -352,7 +358,7 @@ aplicación ni scripts ejecutables.
 3. Sincronizar el inventario de claves con el `en.json` del tag: conservar las
    traducciones de claves sin cambios, traducir las claves nuevas definidas por
    ese tag y eliminar las que ya no define; mantener placeholders, pluralización,
-   `version` y metadatos coherentes.
+   `version` alineada con `requires.cms` y metadatos coherentes.
 4. Exportar el pack sin `.git` y ejecutar la validación contra ese mismo tag. Si
    falla, corregir y repetir; no cerrar el trabajo sin validación verde.
 
