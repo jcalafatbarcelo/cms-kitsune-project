@@ -129,25 +129,27 @@ Media. No se indexan imágenes huérfanas ni contenido no público.
 > incrementos. No aprueba comportamiento ni sustituye sus Specs; cada incremento
 > requerirá su propia Spec aprobada antes de implementarse.
 
-Estado al 28 de diciembre de 2026: `MED-01` y `MED-02` están completados y la
-PR #73 está integrada en `main` (`c5ef6b4`). El alta de Media con fuentes de art
+Estado al 1 de enero de 2027: `MED-01`, `MED-02` y `MED-03` están completados e
+integrados en `main` (`PR #73` y `PR #74`). El alta de Media con fuentes de art
 direction descrita en `docs/specs/SPEC-media-create-variants.md` (Completada)
-está implementada, validada funcionalmente e integrada en `main` mediante la PR
-#74: `/admin/media/new` admite el archivo original `default` y bloques
-`sources[]` opcionales del perfil `content`, agrupados por breakpoint o `none`,
-con prioridad automática por breakpoint, formato derivado del MIME y una
-operación atómica con límites por defecto configurables de 10 archivos y 10 MiB
-por Media. La edición
-gestiona fuentes, sus breakpoints —recalculando automáticamente la prioridad— y
-archivos; OpenGraph mantiene su fuente `default` y se
-añade desde la edición.
+está implementada y validada funcionalmente: `/admin/media/new` admite el
+archivo original `default` y bloques `sources[]` opcionales del perfil
+`content`, agrupados por breakpoint o `none`, con prioridad automática por
+breakpoint, formato derivado del MIME y una operación atómica con límites por
+defecto configurables de 10 archivos y 10 MiB por Media. La edición gestiona
+fuentes, sus breakpoints —recalculando automáticamente la prioridad— y archivos;
+OpenGraph mantiene su fuente `default` y se añade desde la edición. Los embeds
+tipados, los campos declarativos de Page, el footer con versión y los packs de
+idioma manuales están integrados y publicados en `v0.2.0`; el pack `es_ES`
+independiente está disponible como `v0.2.0`. La fundación de PageBuilder (paso
+11) es el siguiente incremento previsto y requiere su propia Spec aprobada.
 
 Orden acordado:
 
 1. **Embed de imagen en rich-text y campos tipados de Page — Completado.**
    Materializado mediante `SPEC-page-media-embeds-and-fields` (Completada),
-   `ADR-0007` (Aceptado) y la rama `module/page-media-embeds`, pendiente de
-   integración en `main`.
+   `ADR-0007` (Aceptado), integrado en `main` mediante la PR #76 y publicado en
+   `v0.2.0`.
    - Tipo de embed `media.image` (nombre semántico; el render actual es
      `<picture>`), con variantes de diseño, `EmbedType` registrado, vista Base
      del embed, selector de Media en TinyMCE y ADR de embeds por ser Media el
@@ -163,7 +165,7 @@ Orden acordado:
      ahora no se bloquea el borrado de Media referenciada; mejora futura
      anotada: registrar referencias y mostrar enlaces a las páginas o bloques
      consumidores en pestaña nueva.
-2. **Fundación de PageBuilder** (paso 11).
+2. **Fundación de PageBuilder** (paso 11) — siguiente incremento previsto.
 3. **Bloque SEO/OpenGraph** después de PageBuilder: `og_media_id`, selector
    limitado a Media con perfil `opengraph`, metaetiquetas y
    `MediaRenderData::openGraph()`.
@@ -172,10 +174,9 @@ Orden acordado:
 materializan el orden 1: el embed `media.image` como adaptador de lectura de
 Media, los campos tipados `text`/`rich-text`/`media` por content type, el
 selector de Media reutilizable (campo y TinyMCE) y el render público de campos
-con fallback Base y degradación al placeholder. La implementación está validada
-funcionalmente en la rama `module/page-media-embeds`, pendiente de integración
-en `main`; la fundación de PageBuilder (orden 2) y el bloque SEO/OpenGraph
-(orden 3) siguen previstos y requieren sus propias Specs.
+con fallback Base y degradación al placeholder. La implementación está integrada
+en `main` y publicada en `v0.2.0`; la fundación de PageBuilder (orden 2) y el
+bloque SEO/OpenGraph (orden 3) siguen previstos y requieren sus propias Specs.
 
 ## Dependencias de localización
 

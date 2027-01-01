@@ -128,4 +128,5 @@ en `main` y etiquetado.
 - [Registro de cambios](../../CHANGELOG.md)
 - [Resumen de la versión 0.2.0](../changelog/v0.2.0.md)
 - [Resumen de la versión 0.1.0](../changelog/v0.1.0.md)
+- [Pack de idioma de referencia es_ES](https://github.com/jcalafatbarcelo/kitsune-language-es_ES)
 - [Guía de instalación](../getting-started/installation.md)

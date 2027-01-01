@@ -14,10 +14,12 @@ permisos de escritura sobre `Modules/Core/Resources/lang` y
 instalación desde el backoffice ni ejecución de código del pack; ese lifecycle
 dinámico es `LOC-08` y permanece fuera del MVP/TFM.
 
-La creación del repositorio independiente `kitsune-language-es_ES`, su CI real y
-la traducción completa de `es_ES` se abordan después de esta implementación y de
-disponer de un release con estas herramientas. Este documento define el contrato
-y el flujo que ese repositorio deberá seguir.
+El repositorio independiente de referencia es
+[`kitsune-language-es_ES`](https://github.com/jcalafatbarcelo/kitsune-language-es_ES),
+con versión `v0.2.0` alineada a la serie `0.2` del CMS (`requires.cms: "0.2"`),
+catálogos completos de Core y Base y workflow de validación activo. Este
+documento define el contrato y el flujo que siguen el pack de referencia y
+cualquier pack independiente.
 
 La decisión arquitectónica está registrada en el
 [ADR-0008](../adr/ADR-0008-packs-de-idioma-artefactos-de-datos.md).
@@ -239,15 +241,15 @@ kitsune-language-es_ES/
   CMS compatible antes de publicarse. Un cambio de claves en el CMS exige
   actualizar el pack y su `requires.cms` cuando cambie la serie compatible.
 
-### Workflow de CI previsto
+### Workflow de CI del pack
 
-El repositorio del pack todavía no existe; este workflow es la plantilla que
-deberá incorporar al crearlo. El checkout del pack se aísla en el subdirectorio
-`pack` y el del CMS en `cms`, de modo que el validador solo recorre el
-subdirectorio del pack y nunca inspecciona el código o las dependencias del CMS.
-Resuelve el tag del CMS compatible con `requires.cms`, usa el validador de ese
-tag exacto y no considera válido el pack si la resolución del tag o la validación
-fallan:
+El repositorio `kitsune-language-es_ES` incluye este workflow en
+`.github/workflows/validate.yml`; se reproduce aquí como contrato para cualquier
+pack independiente. El checkout del pack se aísla en el subdirectorio `pack` y
+el del CMS en `cms`, de modo que el validador solo recorre el subdirectorio del
+pack y nunca inspecciona el código o las dependencias del CMS. Resuelve el tag
+del CMS compatible con `requires.cms`, usa el validador de ese tag exacto y no
+considera válido el pack si la resolución del tag o la validación fallan:
 
 ```yaml
 name: Validate language pack

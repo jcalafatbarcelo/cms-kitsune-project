@@ -1,7 +1,7 @@
 # ADR-0008: Packs de idioma como artefactos de datos independientes
 
 - **Fecha:** 2026-12-30 09:30 UTC
-- **Última actualización:** 2026-12-31 18:21 UTC
+- **Última actualización:** 2027-01-01 22:57 UTC
 - **Estado:** Aceptado
 - **Autores:** Responsable del proyecto y OpenCode (asistencia de redacción)
 - **Reemplaza a:** No aplica
@@ -48,9 +48,9 @@ esta necesidad.
 - Funcionales: `en` sigue siendo el único catálogo distribuido por el producto y
   el inventario canónico de claves. Los packs transportan datos completos para
   Core y Base; no crean claves ni formatos de traducción distintos.
-- Temporales: la instalación manual local se entrega antes de PageBuilder; la
-  creación del repositorio `kitsune-language-es_ES` y su CI real se difieren hasta
-  disponer de un release con estas herramientas.
+- Temporales: la instalación manual local se entregó antes de PageBuilder; el
+  repositorio `kitsune-language-es_ES` y su CI real se crearon tras el release
+  `0.2.0`, con el pack alineado a la serie `0.2`.
 - Económicas: no se añade infraestructura externa, servicio de descarga ni
   almacén de paquetes. El coste operativo es ejecutar Artisan con acceso de
   escritura a los directorios de catálogos.
@@ -99,7 +99,7 @@ esta necesidad.
    valores traducidos, y aplicar el fallback documentado. Los fallos
    estructurales del template o de su catálogo `en` mantienen la respuesta `503`.
 6. Distribuir el contrato, los comandos, la estructura del repositorio
-   independiente, el workflow de CI previsto y un bootstrap mínimo de `AGENTS.md`
+   independiente, el workflow de CI del pack y un bootstrap mínimo de `AGENTS.md`
    en `docs/developers/language-packs.md`, y documentar el flujo de autoría en la
    skill `language-pack-authoring`.
 
@@ -144,9 +144,9 @@ esta necesidad.
 - La actualización exige que los metadatos del manifiesto coincidan con el
   registro persistido, de modo que un cambio manual de metadatos en el pack debe
   reflejarse de forma coherente; se documenta como error accionable.
-- La creación del repositorio `kitsune-language-es_ES` y su CI real quedan
-  diferidas hasta el release `0.2.0`; mientras tanto solo existe el contrato y
-  las herramientas locales.
+- El repositorio independiente del pack evoluciona por separado y debe mantener
+  la alineación `X.Y` con la serie del CMS y validar sus cambios contra el tag
+  compatible en cada actualización.
 
 ## Alternativas consideradas
 
@@ -195,9 +195,9 @@ rollback que motiva este incremento.
 
 ## Revisión futura
 
-Condición observable: cuando exista el release `0.2.0` y se cree el repositorio
-`kitsune-language-es_ES`, o cuando se proponga habilitar instalación dinámica
-desde el backoffice.
+Condición observable: cuando se proponga habilitar instalación dinámica desde el
+backoffice o cuando un nuevo release del CMS cambie claves que afecten al pack
+`kitsune-language-es_ES` (publicado como `v0.2.0`) o a nuevos packs.
 
 Evidencia a evaluar: resultado real del workflow de validación del pack contra el
 tag compatible, incidencias de actualización por cambios de claves en `en`,

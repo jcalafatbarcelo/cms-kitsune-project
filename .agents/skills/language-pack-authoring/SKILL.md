@@ -86,9 +86,11 @@ ejecutable y no modifica Specs, ADR ni código de CMS Kitsune.
    serie del CMS y subida del parche `Z` cuando cambien los catálogos o metadatos
    dentro de esa serie. Cambiar `requires.cms` y `MAJOR.MINOR` de `version`
    únicamente si el usuario pide apuntar a otra serie; después de cambiarlos,
-   repetir la resolución del tag para esa nueva serie. Los metadatos `locale`,
-   `url_prefix`, `is_url_general`, `name`, `native_name` y `text_direction` deben
-   ser coherentes con el manifiesto y el contrato.
+   repetir desde el paso 3 la resolución del tag, el checkout/descarga y la
+   preparación del CMS de la nueva serie, actualizar los catálogos contra los
+   `en.json` de ese nuevo tag y solo entonces validar con sus herramientas. Los
+   metadatos `locale`, `url_prefix`, `is_url_general`, `name`, `native_name` y
+   `text_direction` deben ser coherentes con el manifiesto y el contrato.
 9. Validar una exportación de datos del pack sin metadatos `.git`, usando el
    validador del mismo tag exacto. Exporta el working tree excluyendo `.git`
    (por ejemplo, `rsync -a --exclude='.git' ./ <export-dir>/` o

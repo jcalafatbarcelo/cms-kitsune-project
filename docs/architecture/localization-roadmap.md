@@ -15,8 +15,9 @@ mezclar incrementos ni presentar capacidades previstas como disponibles.
 > incorporará al backoffice en LOC-04. El contenido editorial `rich-text` de Pages
 > ya admite valores por traducción con fallback. La pantalla de backoffice para
 > idiomas y overrides, su auditoría y PageBuilder traducible siguen pendientes.
-> MED-01 y MED-02 entregan `alt`/`title` localizados con fallback y están
-> completados.
+> MED-01, MED-02 y MED-03 entregan `alt`/`title` localizados con fallback y están
+> completados. Los packs de idioma manuales (`schema_version: 3`) están
+> disponibles y el pack de referencia `es_ES` está publicado como `v0.2.0`.
 
 Fuentes prescriptivas relacionadas:
 
@@ -313,7 +314,11 @@ El pack manual local con manifiesto `schema_version: 3` y comandos
 [Packs de idioma](../developers/language-packs.md) no es `LOC-08` ni cambia su
 estado: no hay descarga, subida, instalación web, marketplace ni lifecycle
 dinámico. Solo existe un artefacto de datos versionado y herramientas Artisan
-locales con validación de schema, compatibilidad, estructura y catálogos.
+locales con validación de schema, compatibilidad, estructura y catálogos. El
+repositorio de referencia
+[`kitsune-language-es_ES`](https://github.com/jcalafatbarcelo/kitsune-language-es_ES)
+está publicado como `v0.2.0`, alineado a la serie `0.2` del CMS, con su workflow
+de validación activo.
 
 ## Cómo reanudar el trabajo
 

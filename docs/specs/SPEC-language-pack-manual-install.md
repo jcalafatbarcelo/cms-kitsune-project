@@ -108,8 +108,8 @@ herramientas manuales para instalarlo.
 - Instalación de catálogos de templates distintos de Base, de módulos con
   catálogos propios o de contenido editorial.
 - Traducción del pack `es_ES` y creación del repositorio independiente
-  `kitsune-language-es_ES`; se abordan después de implementar y liberar esta
-  Spec.
+  `kitsune-language-es_ES`: realizadas tras liberar `v0.2.0`; el pack está
+  publicado como `v0.2.0`, alineado a la serie `0.2` del CMS.
 - Nuevas tablas, columnas, migraciones o cambios en tablas de idiomas.
 - Cambios en el manifiesto `schema_version: 2`, en rutas públicas, en
   presentaciones o en `composer.json`/`package.json`.
@@ -120,8 +120,8 @@ herramientas manuales para instalarlo.
 ### Alcance diferido
 
 - Repositorio `kitsune-language-es_ES`, su `README.md`, `AGENTS.md` mínimo y su
-  workflow de CI real; condición: esta Spec implementada y release `0.2.0`
-  disponible para fijar `requires.cms` y validar contra su tag.
+  workflow de CI real: completado tras el release `0.2.0` como pack `v0.2.0`
+  alineado a la serie `0.2` del CMS y validado contra su tag.
 - Versionado independiente de módulos o templates y packs para templates
   adicionales; se retomarán cuando exista distribución separada de esos
   artefactos.
@@ -393,9 +393,9 @@ escritura.
 - Un pack puede quedar desactualizado respecto a un release futuro del CMS; el
   validador y el `requires.cms` lo detectan al actualizar o validar contra el
   nuevo tag, y el workflow de CI del repo del pack debe ejecutar esa validación.
-- La creación del repo `kitsune-language-es_ES` y su CI real se difieren hasta
-  que exista el release con estas herramientas; no bloquea la entrega del
-  contrato y los comandos.
+- El repo `kitsune-language-es_ES` está publicado como `v0.2.0` con CI activa;
+  mantener la alineación `X.Y` con el CMS y revalidar sus cambios contra el tag
+  compatible sigue siendo responsabilidad del flujo de autoría del pack.
 
 ### Deuda técnica
 

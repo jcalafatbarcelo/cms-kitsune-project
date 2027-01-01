@@ -110,8 +110,11 @@ php artisan cms:language:pack:scaffold es_ES /ruta/segura/es_ES-pack \
 
 El contrato completo, la estructura del repositorio independiente y el workflow
 de CI se documentan en [Packs de idioma](../developers/language-packs.md). El
-manifiesto `schema_version: 2` y `cms:language:install` siguen disponibles sin
-cambios para instalaciones manuales existentes.
+pack de referencia `es_ES` está publicado en
+[`kitsune-language-es_ES`](https://github.com/jcalafatbarcelo/kitsune-language-es_ES)
+como `v0.2.0`, alineado a la serie `0.2` del CMS. El manifiesto
+`schema_version: 2` y `cms:language:install` siguen disponibles sin cambios para
+instalaciones manuales existentes.
 
 ## Activar y cambiar predeterminados
 
